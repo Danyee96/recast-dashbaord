@@ -371,10 +371,11 @@ textarea.tf-input { resize: none; min-height: 120px; line-height: 1.45; border: 
 .me .avatar { width: 34px; height: 34px; font-size: 12px; }
 .me div { min-width: 0; flex: 1; }
 .me strong { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.me small { color: var(--muted); font-size: 12px; }
-.me a { color: var(--muted); display: grid; place-items: center; }
-.me a:hover { color: #fff; }
-.me a svg { width: 18px; height: 18px; }
+.me small { display: block; color: var(--muted); font-size: 12px; }
+.me strong a { color: #fff; }
+.me > a { flex: none; color: var(--muted); display: grid; place-items: center; }
+.me > a:hover { color: #fff; }
+.me > a svg { width: 18px; height: 18px; }
 
 .main { padding: 30px 34px 60px; min-width: 0; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }

@@ -52,10 +52,10 @@ function admin_header(string $title, string $active = ''): void
     <div class="me">
       <span class="avatar"><?= e(initials($u['name'])) ?></span>
       <div>
-        <strong><a href="<?= e(base_url('admin/account.php')) ?>" style="color:#fff"><?= e($u['name']) ?></a></strong>
+        <strong><a href="<?= e(base_url('admin/account.php')) ?>"><?= e($u['name']) ?></a></strong>
         <small><?= e(ROLES[$u['role']] ?? $u['role']) ?></small>
       </div>
-      <a href="<?= e(base_url('admin/logout.php?_csrf=' . urlencode(csrf_token()))) ?>" title="Sign out"><?= icon('logout') ?></a>
+      <a href="<?= e(base_url('admin/logout.php?_csrf=' . urlencode(csrf_token()))) ?>" title="Sign out" aria-label="Sign out"><?= icon('logout') ?></a>
     </div>
   </aside>
 
