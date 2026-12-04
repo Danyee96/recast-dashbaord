@@ -87,7 +87,7 @@ admin_header('Team & access', 'team');
             <td colspan="1">
               <form method="post" style="display:flex;gap:8px;align-items:center">
                 <?= csrf_field() ?><input type="hidden" name="action" value="update"><input type="hidden" name="id" value="<?= (int)$x['id'] ?>">
-                <select class="input" name="role" style="height:36px;width:auto;font-size:13px">
+                <select class="input" name="role" aria-label="<?= e('Role for ' . $x['name']) ?>" style="height:36px;width:auto;font-size:13px">
                   <?php foreach (ROLES as $k => $v): ?><option value="<?= e($k) ?>"<?= $x['role'] === $k ? ' selected' : '' ?>><?= e($v) ?></option><?php endforeach; ?>
                 </select>
                 <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--ink-2)"><input type="checkbox" name="active" value="1"<?= $x['active'] ? ' checked' : '' ?>> Active</label>

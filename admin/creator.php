@@ -161,10 +161,7 @@ admin_header($c['full_name'] ?: 'Creator', 'creators');
           </label>
         <?php endif; ?>
         <?php if ($canTags): ?>
-          <label class="field"><span>Tags (comma separated)</span>
-            <input class="input" name="tags" list="tagList" value="<?= e((string)$c['tags']) ?>" placeholder="e.g. UK, High FTD, Kick">
-            <datalist id="tagList"><?php foreach (all_tags() as $t): ?><option value="<?= e($t) ?>"><?php endforeach; ?></datalist>
-          </label>
+          <?php admin_tags_field('Tags (comma separated)', 'e.g. UK, High FTD, Kick', (string)$c['tags']); ?>
         <?php endif; ?>
         <?php if ($canNotes): ?>
           <label class="field"><span>Internal notes</span>

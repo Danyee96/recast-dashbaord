@@ -56,64 +56,30 @@ $defaultId = (int)(default_form()['id'] ?? 0);
 admin_header('Invite links', 'invites');
 ?>
 <div class="page-head">
-  <div><span class="eyebrow">Personal onboarding links</span><h1>Invite links</h1></div>
+  <h1>Invite links</h1>
 </div>
 
-<div class="grid-2">
-  <section class="card glass">
-    <h2 class="card-title">Pending invites <span class="badge plain"><?= count($pending) ?></span></h2>
-    <?php if (!$pending): ?>
-      <div class="empty"><?= icon('link') ?><p>No pending invites. Create one to send a creator their personal link.</p></div>
-    <?php else: ?>
-      <div class="table-wrap">
-        <table class="table">
-          <thead><tr><th>Creator</th><th>Form</th><th>Link</th><th>Manager</th><th></th></tr></thead>
-          <tbody>
-          <?php foreach ($pending as $c): ?>
-            <tr>
-              <td><div class="who"><span class="avatar"><?= e(initials((string)($c['full_name'] ?: '?'))) ?></span><div>
-                <strong><?= e($c['full_name'] ?: 'Unnamed invite') ?></strong>
-                <small><?= e($c['discord'] ?: fmt_date($c['created_at'])) ?></small></div></div></td>
-              <td><span class="tag"><?= e($c['form_name'] ?: 'Default') ?></span></td>
-              <td style="min-width:220px"><div class="copy-row">
-                <input class="input" id="l<?= (int)$c['id'] ?>" readonly value="<?= e(full_url('?t=' . $c['token'])) ?>">
-                <button class="btn btn-sm" type="button" data-copy="l<?= (int)$c['id'] ?>"><?= icon('copy') ?></button>
-              </div></td>
-              <td class="muted"><?= e($c['manager_name'] ?: '—') ?></td>
-              <td>
-                <form method="post" data-confirm="Remove this invite? The link will stop working.">
-                  <?= csrf_field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
-                  <button class="btn btn-sm btn-danger" type="submit" title="Remove"><?= icon('trash') ?></button>
-                </form>
-              </td>
-            </tr>
-          <?php endforeach; ?>
-          </tbody>
-        </table>
-      </div>
-    <?php endif; ?>
-  </section>
-
+<div class="invite-workspace">
   <section class="card glass">
     <h2 class="card-title">Create an invite</h2>
     <?php if ($newLink): ?>
-      <div class="alert alert-success" style="margin-bottom:14px">
-        <strong style="display:block;margin-bottom:8px">New link ready</strong>
-        <div class="copy-row"><input class="input" id="newLink" readonly value="<?= e($newLink) ?>"><button class="btn btn-sm" type="button" data-copy="newLink"><?= icon('copy') ?> Copy</button></div>
+      <div class="alert alert-success invite-created">
+        <strong>New link ready</strong>
+        <div class="copy-row"><input class="input" id="newLink" aria-label="New invite link" readonly value="<?= e($newLink) ?>"><button class="btn btn-sm" type="button" data-copy="newLink"><?= icon('copy') ?> Copy</button></div>
       </div>
     <?php endif; ?>
-    <form method="post">
+    <form class="invite-compose" method="post">
       <?= csrf_field() ?>
       <input type="hidden" name="action" value="create">
-      <label class="field"><span>Which form should they fill?</span>
+      <label class="field"><span>Onboarding form</span>
         <select class="input" name="form_id">
           <?php foreach ($forms as $f): ?>
             <option value="<?= (int)$f['id'] ?>"<?= (int)$f['id'] === $defaultId ? ' selected' : '' ?>><?= e($f['name']) ?><?= $f['audience'] ? ' — ' . e($f['audience']) : '' ?></option>
           <?php endforeach; ?>
         </select>
       </label>
-      <label class="field"><span>Creator name (optional)</span><input class="input" name="full_name" placeholder="Pre-fills the form for them"></label>
-      <label class="field"><span>Discord username (optional)</span><input class="input" name="discord"></label>
+      <label class="field"><span>Creator name (optional)</span><input class="input" name="full_name" placeholder="e.g. Jamie Smith"></label>
+      <label class="field"><span>Discord username (optional)</span><input class="input" name="discord" placeholder="e.g. jamiecreates"></label>
       <?php if ($managers): ?>
         <label class="field"><span>Assign manager</span>
           <select class="input" name="manager_id">
@@ -122,12 +88,44 @@ admin_header('Invite links', 'invites');
           </select>
         </label>
       <?php else: ?>
-        <p class="muted" style="font-size:13px;margin:0 0 14px">This creator will be assigned to you.</p>
+        <p class="muted invite-assignment">This creator will be assigned to you.</p>
       <?php endif; ?>
-      <label class="field"><span>Tags (optional)</span><input class="input" name="tags" list="tagList" placeholder="e.g. UK, Gambling">
-        <datalist id="tagList"><?php foreach (all_tags() as $t): ?><option value="<?= e($t) ?>"><?php endforeach; ?></datalist></label>
+      <?php admin_tags_field('Tags (optional)', 'e.g. UK, Gambling'); ?>
       <button class="btn btn-primary btn-block" type="submit"><?= icon('plus') ?> Create link</button>
     </form>
+  </section>
+
+  <section class="card glass">
+    <h2 class="card-title">Pending invites <span class="badge plain"><?= count($pending) ?></span></h2>
+    <?php if (!$pending): ?>
+      <div class="empty"><?= icon('link') ?><p>No pending invites. Create one to send a creator their personal link.</p></div>
+    <?php else: ?>
+      <ul class="pending-invites">
+        <?php foreach ($pending as $c): $linkId = 'l' . (int)$c['id']; ?>
+          <li class="pending-invite">
+            <div class="who">
+              <span class="avatar"><?= e(initials((string)($c['full_name'] ?: '?'))) ?></span>
+              <div>
+                <strong><?= e($c['full_name'] ?: 'Unnamed invite') ?></strong>
+                <small><?= e($c['discord'] ?: fmt_date($c['created_at'])) ?></small>
+              </div>
+            </div>
+            <dl class="invite-details">
+              <div><dt>Form</dt><dd><?= e($c['form_name'] ?: 'Default') ?></dd></div>
+              <div><dt>Manager</dt><dd><?= e($c['manager_name'] ?: 'Unassigned') ?></dd></div>
+            </dl>
+            <div class="invite-link-row">
+              <input class="input" id="<?= e($linkId) ?>" aria-label="Invite link" readonly value="<?= e(full_url('?t=' . $c['token'])) ?>">
+              <button class="btn btn-sm" type="button" data-copy="<?= e($linkId) ?>"><?= icon('copy') ?> Copy</button>
+              <form method="post" data-confirm="Remove this invite? The link will stop working.">
+                <?= csrf_field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
+                <button class="btn btn-sm btn-danger" type="submit" aria-label="Remove invite" title="Remove invite"><?= icon('trash') ?></button>
+              </form>
+            </div>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
   </section>
 </div>
 <?php admin_footer();

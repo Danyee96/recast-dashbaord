@@ -48,7 +48,6 @@ function admin_header(string $title, string $active = ''): void
       <?php foreach ($adminNav as [$key, $href, $ico, $label, $roles]): if (!in_array($u['role'], $roles, true)) continue; ?>
         <a href="<?= e(base_url($href)) ?>" class="<?= $active === $key ? 'is-active' : '' ?>"><?= icon($ico) ?> <?= e($label) ?></a>
       <?php endforeach; ?>
-      <a href="<?= e(base_url('')) ?>" target="_blank" rel="noopener"><?= icon('arrow-right') ?> View onboarding form</a>
     </nav>
     <div class="me">
       <span class="avatar"><?= e(initials($u['name'])) ?></span>
@@ -64,6 +63,28 @@ function admin_header(string $title, string $active = ''): void
     <?php foreach (take_flashes() as $f): ?>
       <div class="alert alert-<?= e($f['type']) ?>"><?= e($f['message']) ?></div>
     <?php endforeach;
+}
+
+function admin_tags_field(string $label, string $placeholder, string $value = ''): void
+{
+    $tags = all_tags();
+    ?>
+    <div class="field" data-tag-picker>
+      <label class="label" for="creatorTags"><?= e($label) ?></label>
+      <div class="tag-picker">
+        <input class="input" id="creatorTags" name="tags" value="<?= e($value) ?>" placeholder="<?= e($placeholder) ?>" autocomplete="off"
+          <?php if ($tags): ?>role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="tagSuggestions"<?php endif; ?>>
+        <?php if ($tags): ?>
+          <div class="tag-suggestions" id="tagSuggestions" role="listbox" aria-label="Existing tags" hidden>
+            <?php foreach ($tags as $i => $tag): ?>
+              <div id="tagSuggestion<?= (int)$i ?>" role="option" aria-selected="false"><?= e($tag) ?></div>
+            <?php endforeach; ?>
+          </div>
+        <?php endif; ?>
+      </div>
+    </div>
+    <?php if ($tags): ?><script src="<?= e(asset('js/tag-picker.js')) ?>" defer></script><?php endif; ?>
+    <?php
 }
 
 function admin_footer(): void
@@ -87,6 +108,7 @@ document.querySelectorAll('form[data-confirm]').forEach(function (f) {
   f.addEventListener('submit', function (e) { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
 });
 </script>
+<script src="<?= e(asset('js/admin-select.js')) ?>" defer></script>
 </body>
 </html>
 <?php

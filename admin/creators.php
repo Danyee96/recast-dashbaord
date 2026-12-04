@@ -39,34 +39,34 @@ admin_header('Creators', 'creators');
 <section class="card glass">
   <form class="toolbar" method="get">
     <input class="input search" type="search" name="q" placeholder="Search name, email, Discord, country or tag…" value="<?= e($f['q']) ?>">
-    <select class="input" name="status" onchange="this.form.submit()">
+    <select class="input" name="status" aria-label="Status" onchange="this.form.submit()">
       <option value="">Any status</option>
       <?php foreach (CREATOR_STATUSES as $k => $v): ?><option value="<?= e($k) ?>"<?= $f['status'] === $k ? ' selected' : '' ?>><?= e($v) ?></option><?php endforeach; ?>
     </select>
-    <select class="input" name="vertical" onchange="this.form.submit()">
+    <select class="input" name="vertical" aria-label="Vertical" onchange="this.form.submit()">
       <option value="">Any vertical</option>
       <?php foreach ($verticals as $v): ?><option<?= $f['vertical'] === $v ? ' selected' : '' ?>><?= e($v) ?></option><?php endforeach; ?>
     </select>
     <?php if (count($forms) > 1): ?>
-    <select class="input" name="form" onchange="this.form.submit()">
+    <select class="input" name="form" aria-label="Form" onchange="this.form.submit()">
       <option value="">Any form</option>
       <?php foreach ($forms as $fm): ?><option value="<?= (int)$fm['id'] ?>"<?= $f['form'] === (string)$fm['id'] ? ' selected' : '' ?>><?= e($fm['name']) ?></option><?php endforeach; ?>
     </select>
     <?php endif; ?>
     <?php if (can_see_group('contract')): ?>
-    <select class="input" name="contract" onchange="this.form.submit()">
+    <select class="input" name="contract" aria-label="Contract status" onchange="this.form.submit()">
       <option value="">Any contract</option>
       <?php foreach (CONTRACT_STATUSES as $k => $v): ?><option value="<?= e($k) ?>"<?= $f['contract'] === $k ? ' selected' : '' ?>><?= e($v) ?></option><?php endforeach; ?>
     </select>
     <?php endif; ?>
     <?php if ($tags): ?>
-    <select class="input" name="tag" onchange="this.form.submit()">
+    <select class="input" name="tag" aria-label="Tag" onchange="this.form.submit()">
       <option value="">Any tag</option>
       <?php foreach ($tags as $t): ?><option<?= mb_strtolower($f['tag']) === mb_strtolower($t) ? ' selected' : '' ?>><?= e($t) ?></option><?php endforeach; ?>
     </select>
     <?php endif; ?>
     <?php if ($managers): ?>
-    <select class="input" name="manager" onchange="this.form.submit()">
+    <select class="input" name="manager" aria-label="Manager" onchange="this.form.submit()">
       <option value="">Any manager</option>
       <option value="none"<?= $f['manager'] === 'none' ? ' selected' : '' ?>>Unassigned</option>
       <?php foreach ($managers as $m): ?><option value="<?= (int)$m['id'] ?>"<?= $f['manager'] === (string)$m['id'] ? ' selected' : '' ?>><?= e($m['name']) ?></option><?php endforeach; ?>

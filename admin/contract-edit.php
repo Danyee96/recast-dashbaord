@@ -147,7 +147,7 @@ admin_header($k ? 'Edit contract' : 'New contract', 'contracts');
       <div class="card glass">
         <h2 class="card-title">2. Contract text
           <span style="display:flex;gap:8px">
-            <select class="input" id="templateSelect" style="height:36px;font-size:13px;width:auto;min-width:200px">
+            <select class="input" id="templateSelect" aria-label="Contract template" style="height:36px;font-size:13px;width:auto;min-width:200px">
               <option value="">Load a template…</option>
               <?php foreach ($templates as $t): ?><option value="<?= (int)$t['id'] ?>"><?= e($t['name']) ?></option><?php endforeach; ?>
             </select>
