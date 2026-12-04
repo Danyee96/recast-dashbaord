@@ -5,7 +5,7 @@
  *  This is the only file you need to edit to go live.
  * ============================================================
  */
-return [
+$config = [
 
     // ---- Database -------------------------------------------------------
     // On Hostinger: hPanel → Databases → MySQL Databases → create one,
@@ -54,3 +54,10 @@ return [
     // Show PHP errors on screen (true only while testing).
     'debug' => false,
 ];
+
+$localConfig = __DIR__ . '/includes/config.local.php';
+if (is_file($localConfig)) {
+    $config['db'] = array_replace($config['db'], require $localConfig);
+}
+
+return $config;
