@@ -68,7 +68,7 @@ admin_header('Edit form · ' . $form['name'], 'forms');
       <h1><?= e($form['name']) ?></h1>
     </div>
     <div class="actions">
-      <a class="btn" href="<?= e(base_url('?f=' . rawurlencode($form['slug']) . '&preview=1')) ?>" target="_blank" rel="noopener">Preview</a>
+      <a class="btn" href="<?= e(base_url('onboard.php?f=' . rawurlencode($form['slug']) . '&preview=1')) ?>">Preview</a>
       <button class="btn btn-primary" type="submit"><?= icon('check') ?> Save form</button>
     </div>
   </div>
@@ -126,7 +126,7 @@ admin_header('Edit form · ' . $form['name'], 'forms');
         <label class="field"><span>Welcome title</span><input class="input" name="welcome_title" value="<?= e((string)$form['welcome_title']) ?>" placeholder="Welcome to Recast."></label>
         <label class="field"><span>Welcome text</span><textarea class="input" name="intro" rows="3"><?= e((string)$form['intro']) ?></textarea></label>
         <label class="field"><span>Link name</span>
-          <div class="slug-row"><span><?= e(full_url('?f=')) ?></span><input class="input" name="slug" value="<?= e($form['slug']) ?>"></div>
+          <div class="slug-row"><span><?= e(full_url('onboard.php?f=')) ?></span><input class="input" name="slug" value="<?= e($form['slug']) ?>"></div>
         </label>
         <label class="check-row">
           <input type="checkbox" name="active" value="1"<?= $form['active'] ? ' checked' : '' ?><?= $form['is_default'] ? ' disabled' : '' ?>>
@@ -138,7 +138,7 @@ admin_header('Edit form · ' . $form['name'], 'forms');
         <h2 class="card-title">Share</h2>
         <p class="muted" style="font-size:13.5px;margin:0 0 10px">Send this link in Discord, or pick this form when creating a personal invite.</p>
         <div class="copy-row">
-          <input class="input" id="formLink" readonly value="<?= e($form['is_default'] ? full_url('') : form_link($form)) ?>">
+          <input class="input" id="formLink" readonly value="<?= e(form_link($form)) ?>">
           <button class="btn btn-sm" type="button" data-copy="formLink"><?= icon('copy') ?></button>
         </div>
       </div>

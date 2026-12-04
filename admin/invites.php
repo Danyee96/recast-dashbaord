@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $newToken = (string)($_GET['new'] ?? '');
 if (preg_match('/^[a-f0-9]{32}$/', $newToken)
     && q_value("SELECT COUNT(*) FROM creators c WHERE c.token = ? AND c.status = 'invited' AND $scope", array_merge([$newToken], $sp))) {
-    $newLink = full_url('?t=' . $newToken);
+    $newLink = full_url('onboard.php?t=' . $newToken);
 }
 
 $pending = q("SELECT c.*, m.name AS manager_name, f.name AS form_name FROM creators c
@@ -115,7 +115,7 @@ admin_header('Invite links', 'invites');
               <div><dt>Manager</dt><dd><?= e($c['manager_name'] ?: 'Unassigned') ?></dd></div>
             </dl>
             <div class="invite-link-row">
-              <input class="input" id="<?= e($linkId) ?>" aria-label="Invite link" readonly value="<?= e(full_url('?t=' . $c['token'])) ?>">
+              <input class="input" id="<?= e($linkId) ?>" aria-label="Invite link" readonly value="<?= e(full_url('onboard.php?t=' . $c['token'])) ?>">
               <button class="btn btn-sm" type="button" data-copy="<?= e($linkId) ?>"><?= icon('copy') ?> Copy</button>
               <form method="post" data-confirm="Remove this invite? The link will stop working.">
                 <?= csrf_field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int)$c['id'] ?>">

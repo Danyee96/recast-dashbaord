@@ -24,7 +24,7 @@ function public_head(string $title, string $bodyClass = ''): void
 
 function public_brand(): string
 {
-    return '<a class="brand" href="' . e(base_url('')) . '"><img src="' . e(asset('img/logo.webp')) . '" alt=""><span>' . e(strtoupper((string)cfg('site_name'))) . '</span></a>';
+    return '<span class="brand"><img src="' . e(asset('img/logo.webp')) . '" alt=""><span>' . e(strtoupper((string)cfg('site_name'))) . '</span></span>';
 }
 
 /** A full-screen glass message card (used for invalid links, setup notices, etc). */

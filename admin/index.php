@@ -93,16 +93,16 @@ admin_header('Dashboard', 'dashboard');
           <div>
             <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px">
               <strong><?= e($fm['name']) ?></strong>
-              <?php if ($fm['is_default']): ?><span class="badge badge-blue" style="height:20px;font-size:11px">Main link</span><?php endif; ?>
+              <?php if ($fm['is_default']): ?><span class="badge badge-blue" style="height:20px;font-size:11px">Default</span><?php endif; ?>
             </div>
             <div class="copy-row">
-              <input class="input" id="fl<?= (int)$fm['id'] ?>" readonly value="<?= e($fm['is_default'] ? full_url('') : form_link($fm)) ?>">
+              <input class="input" id="fl<?= (int)$fm['id'] ?>" readonly value="<?= e(form_link($fm)) ?>">
               <button class="btn btn-sm" type="button" data-copy="fl<?= (int)$fm['id'] ?>"><?= icon('copy') ?></button>
             </div>
           </div>
         <?php endforeach; ?>
       </div>
-      <?php if (!cfg('allow_open_onboarding')): ?><p class="muted" style="font-size:12.5px;margin:10px 0 0">The main link is turned off in config.php. Form links and personal invites still work.</p><?php endif; ?>
+      <?php if (!cfg('allow_open_onboarding')): ?><p class="muted" style="font-size:12.5px;margin:10px 0 0">The default entry point is turned off in config.php. Form links and personal invites still work.</p><?php endif; ?>
     </section>
   </div>
 </div>

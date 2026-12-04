@@ -10,7 +10,8 @@ Hostinger plan, and you edit it in VS Code like normal files.
 
 | Path | What it is |
 |---|---|
-| `index.php` | The creator onboarding form (one question at a time) |
+| `index.php` | Dashboard entry point |
+| `onboard.php` | The creator onboarding form (one question at a time) |
 | `thank-you.php` | The "You're in" screen with the **Back to Discord** button |
 | `sign.php` | The contract signing page creators open from their signing link |
 | `terms.php` | The Terms & Conditions page. **Replace the placeholder with Recast's real T&Cs + NDA clause** |
@@ -83,8 +84,8 @@ Set the driver back to `mysql` (and `debug` back to `false`) before uploading to
 ## How the team uses it
 
 **Two ways to onboard a creator**
-- **Open link**: share `https://your-domain/` in Discord. Anyone can fill it in.
-  (Turn this off with `allow_open_onboarding => false` if you only want personal links.)
+- **Open link**: share `https://your-domain/onboard.php` in Discord to open the default form.
+  The `allow_open_onboarding` setting controls this default entry point.
 - **Personal invite link**: Admin → **Invite links**. Pre-fills the creator's name and
   automatically assigns their manager and tags. Each link works once.
 
@@ -127,9 +128,9 @@ OnlyFans / Telegram talent.
 **Which form does a creator get?**
 | Link | Form |
 |---|---|
-| Main link `https://your-domain/` | The **default** form (Forms → *Make default*) |
-| Form link `https://your-domain/?f=form-name` | That form. Copy it from the Forms page |
-| Personal invite `https://your-domain/?t=…` | The form you pick when creating the invite |
+| Main link `https://your-domain/onboard.php` | The **default** form (Forms → *Make default*) |
+| Form link `https://your-domain/onboard.php?f=form-name` | That form. Copy it from the Forms page |
+| Personal invite `https://your-domain/onboard.php?t=…` | The form you pick when creating the invite |
 
 - **Switch off** a form to close its link. The default form always stays on.
 - A form can be deleted only if no creator has used it (otherwise switch it off).

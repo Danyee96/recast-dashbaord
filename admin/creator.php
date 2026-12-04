@@ -97,7 +97,7 @@ admin_header($c['full_name'] ?: 'Creator', 'creators');
         <h2 class="card-title">Waiting for this creator to onboard</h2>
         <p class="muted" style="margin:0 0 12px;font-size:14px">Send them this personal link on Discord. Their answers will appear here once they finish.</p>
         <div class="copy-row">
-          <input class="input" id="inviteLink" readonly value="<?= e(full_url('?t=' . $c['token'])) ?>">
+          <input class="input" id="inviteLink" readonly value="<?= e(full_url('onboard.php?t=' . $c['token'])) ?>">
           <button class="btn btn-sm" type="button" data-copy="inviteLink"><?= icon('copy') ?> Copy</button>
         </div>
       </section>

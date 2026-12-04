@@ -1,7 +1,7 @@
 <?php
 /**
  * Forms: each form is a set of questions stored in the database and edited
- * in Admin → Forms. A creator gets a form through its own link (/?f=slug) or
+ * in Admin → Forms. A creator gets a form through its own link (/onboard.php?f=slug) or
  * through a personal invite link that has a form assigned.
  */
 
@@ -140,7 +140,7 @@ function unique_form_slug(string $wanted, int $ignoreId = 0): string
 
 function form_link(array $form): string
 {
-    return full_url('?f=' . rawurlencode($form['slug']));
+    return full_url('onboard.php?f=' . rawurlencode($form['slug']));
 }
 
 /**

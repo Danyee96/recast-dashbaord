@@ -80,7 +80,7 @@ admin_header('Forms', 'forms');
 
 <div class="alert alert-info" style="display:flex;gap:10px;align-items:flex-start">
   <span style="flex:none;margin-top:2px"><?= icon('link') ?></span>
-  <span>Each form has its own link. The <strong>default</strong> form is used for the main link. When you create a personal invite, you choose which form that creator gets.</span>
+  <span>Each form has its own link. The <strong>default</strong> form is used at <code>/onboard.php</code>. When you create a personal invite, you choose which form that creator gets.</span>
 </div>
 
 <div class="form-grid">
@@ -104,13 +104,13 @@ admin_header('Forms', 'forms');
       </div>
 
       <div class="copy-row" style="margin-bottom:14px">
-        <input class="input" id="fl<?= (int)$f['id'] ?>" readonly value="<?= e($f['is_default'] ? full_url('') : form_link($f)) ?>">
+        <input class="input" id="fl<?= (int)$f['id'] ?>" readonly value="<?= e(form_link($f)) ?>">
         <button class="btn btn-sm" type="button" data-copy="fl<?= (int)$f['id'] ?>" title="Copy link"><?= icon('copy') ?></button>
       </div>
 
       <div class="form-card-actions">
         <a class="btn btn-sm btn-primary" href="<?= e(base_url('admin/form-edit.php?id=' . $f['id'])) ?>">Edit questions</a>
-        <a class="btn btn-sm" href="<?= e(base_url('?f=' . rawurlencode($f['slug']) . '&preview=1')) ?>" target="_blank" rel="noopener">Preview</a>
+        <a class="btn btn-sm" href="<?= e(base_url('onboard.php?f=' . rawurlencode($f['slug']) . '&preview=1')) ?>">Preview</a>
         <form method="post"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$f['id'] ?>"><input type="hidden" name="action" value="duplicate"><button class="btn btn-sm" type="submit">Duplicate</button></form>
         <?php if (!$f['is_default']): ?>
           <form method="post"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$f['id'] ?>"><input type="hidden" name="action" value="default"><button class="btn btn-sm" type="submit">Make default</button></form>
