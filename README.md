@@ -15,7 +15,7 @@ Hostinger plan, and you edit it in VS Code like normal files.
 | `sign.php` | The contract signing page creators open from their signing link |
 | `terms.php` | The Terms & Conditions page. **Replace the placeholder with Recast's real T&Cs + NDA clause** |
 | `admin/` | The team dashboard: creators, invites, **contracts**, **forms (form builder)**, team & access, CSV export |
-| `config.php` | **The only settings file**: database, Discord link, notifications |
+| `config.example.php` | Default settings. Copy to the Git-ignored `config.php` to customize your installation |
 | `includes/questions.php` | The starter form's questions (used once, at setup). After that, edit forms in **Admin → Forms** |
 | `includes/forms.php` | Form helpers (question types, who-can-see rules, saving answers) |
 | `includes/contracts.php` | Contract helpers (placeholders, formatting, signed copy) |
@@ -35,6 +35,7 @@ Hostinger plan, and you edit it in VS Code like normal files.
    Copy the database name, username and password.
 
 2. **Fill in `config.php`**
+   - Copy `config.example.php` to `config.php` on the server. Keep this file and any `includes/config.local.php` credentials override on the server.
    - `db.name`, `db.user`, `db.pass`: from step 1 (`host` stays `localhost`)
    - `discord_url`: Recast's Discord invite/server link (used by the "Back to Discord" button)
    - `notify_email`: who gets an email when a creator finishes (optional)
@@ -63,13 +64,15 @@ hPanel → **Domains → Subdomains** → create it, then upload into its folder
 ### Updating later
 Edit the files in VS Code → upload the changed files to the same place in File Manager
 (or connect Hostinger **Git** under hPanel → Advanced → Git). Nothing needs rebuilding.
+If your Hostinger Git checkout previously tracked `config.php`, back it up before the first
+deployment that removes it from Git. Restore your server copy afterward.
 
 ---
 
 ## Run it on your own computer (optional)
 
 1. Install PHP 8.1+ (`brew install php` on Mac, or XAMPP on Windows).
-2. In `config.php` set `'driver' => 'sqlite'` and `'debug' => true` (no MySQL needed).
+2. Copy `config.example.php` to `config.php`, then set `'driver' => 'sqlite'` and `'debug' => true` (no MySQL needed).
 3. In VS Code open the folder → Terminal → `php -S localhost:8000`
 4. Open `http://localhost:8000/admin/setup.php`
 

@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));
 
-$GLOBALS['config'] = require APP_ROOT . '/config.php';
+$configFile = APP_ROOT . '/config.php';
+$GLOBALS['config'] = require is_file($configFile) ? $configFile : APP_ROOT . '/config.example.php';
 
 date_default_timezone_set($GLOBALS['config']['timezone'] ?? 'UTC');
 error_reporting(E_ALL);

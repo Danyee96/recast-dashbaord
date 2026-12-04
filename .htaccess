@@ -3,7 +3,7 @@ Options -Indexes
 DirectoryIndex index.php
 
 # Block direct access to settings, docs and database files
-<FilesMatch "^(config\.php|README\.md|.*\.sql|.*\.sqlite)$">
+<FilesMatch "^(config(\.example)?\.php|README\.md|.*\.sql|.*\.sqlite)$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>
