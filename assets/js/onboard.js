@@ -51,7 +51,7 @@
     } else if (type === 'choice' || type === 'multi') {
       if (required && !step.querySelector('input:checked')) { ok = false; msg = type === 'multi' ? 'Please pick at least one.' : 'Please pick an option.'; }
     } else if (type === 'terms') {
-      if (!step.querySelector('input').checked) { ok = false; msg = 'Please accept the Terms & Conditions to continue.'; }
+      if (!step.querySelector('input[name="terms"]').checked) { ok = false; msg = 'Please accept the Terms & Conditions to continue.'; }
     } else if (type === 'file') {
       var input = step.querySelector('input[type=file]');
       var files = input.files || [];
@@ -107,7 +107,7 @@
       });
     }
     if (type === 'terms') {
-      var cb = step.querySelector('input');
+      var cb = step.querySelector('input[name="terms"]');
       cb.addEventListener('change', function () {
         cb.closest('.tf-terms').classList.toggle('is-checked', cb.checked);
         if (cb.checked) setError(step, '');
