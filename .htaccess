@@ -1,0 +1,19 @@
+# Recast Onboarding Portal
+Options -Indexes
+DirectoryIndex index.php
+
+# Block direct access to settings, docs and database files
+<FilesMatch "^(config\.php|README\.md|.*\.sql|.*\.sqlite)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# Uncomment to force HTTPS once SSL is active on the domain
+# RewriteEngine On
+# RewriteCond %{HTTPS} off
+# RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]

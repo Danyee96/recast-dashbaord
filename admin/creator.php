@@ -1,0 +1,204 @@
+<?php
+require dirname(__DIR__) . '/includes/bootstrap.php';
+require APP_ROOT . '/includes/admin_layout.php';
+
+$u = require_login();
+$id = (int)($_GET['id'] ?? 0);
+$c = find_visible_creator($id);
+if (!$c) {
+    http_response_code(404);
+    admin_header('Not found', 'creators');
+    echo '<div class="card glass empty">' . icon('inbox') . '<p>Creator not found, or you don\'t have access.</p></div>';
+    admin_footer();
+    exit;
+}
+
+$canTags     = is_role('owner', 'manager');
+$canNotes    = is_role('owner', 'manager');
+$canManager  = is_role('owner');
+$canContract = is_role('owner', 'finance');
+$canDelete   = is_role('owner');
+
+// ------------------------------------------------------------------ actions
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $action = $_POST['action'] ?? '';
+
+    if ($action === 'save') {
+        $set = [];
+        $p = [];
+        if ($canTags) {
+            $set[] = 'tags = ?';
+            $p[] = tags_to_string(parse_tags((string)($_POST['tags'] ?? ''))) ?: null;
+        }
+        if ($canNotes) {
+            $set[] = 'notes = ?';
+            $p[] = mb_substr(trim((string)($_POST['notes'] ?? '')), 0, 5000) ?: null;
+        }
+        if ($canManager) {
+            $mid = (int)($_POST['manager_id'] ?? 0);
+            $valid = $mid && q_value("SELECT COUNT(*) FROM users WHERE id = ? AND active = 1 AND role IN ('owner','manager')", [$mid]);
+            $set[] = 'manager_id = ?';
+            $p[] = $valid ? $mid : null;
+        }
+        if ($canContract && isset(CONTRACT_STATUSES[$_POST['contract_status'] ?? ''])) {
+            $set[] = 'contract_status = ?';
+            $p[] = $_POST['contract_status'];
+        }
+        if ($set) {
+            $set[] = 'updated_at = ?';
+            $p[] = now();
+            $p[] = $c['id'];
+            q('UPDATE creators SET ' . implode(', ', $set) . ' WHERE id = ?', $p);
+            flash('success', 'Saved.');
+        }
+        redirect('admin/creator.php?id=' . $c['id']);
+    }
+
+    if ($action === 'delete' && $canDelete) {
+        foreach (creator_files($c) as $file) {
+            $path = APP_ROOT . '/' . $file['path'];
+            if (is_file($path)) {
+                @unlink($path);
+            }
+        }
+        q('DELETE FROM creators WHERE id = ?', [$c['id']]);
+        flash('success', 'Creator deleted.');
+        redirect('admin/creators.php');
+    }
+}
+
+$questions = require APP_ROOT . '/includes/questions.php';
+$data  = creator_data($c);
+$files = creator_files($c);
+$groupTitles = ['basic' => 'Profile', 'audience' => 'Audience & stats', 'contract' => 'Contract details'];
+$managers = $canManager ? managers_list() : [];
+
+admin_header($c['full_name'] ?: 'Creator', 'creators');
+?>
+<div class="page-head">
+  <div class="profile-head">
+    <span class="avatar lg"><?= e(initials((string)($c['full_name'] ?: '?'))) ?></span>
+    <div>
+      <a class="eyebrow" href="<?= e(base_url('admin/creators.php')) ?>" style="color:var(--stone)">← Creators</a>
+      <h1><?= e($c['full_name'] ?: 'Awaiting onboarding') ?></h1>
+      <div class="tags" style="margin-top:8px">
+        <?= status_badge($c['status']) ?>
+        <?php if (can_see_group('contract')): ?><?= contract_badge($c['contract_status']) ?><?php endif; ?>
+        <?php foreach (creator_tags($c) as $t): ?><span class="tag"><?= e($t) ?></span><?php endforeach; ?>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div>
+    <?php if ($c['status'] === 'invited'): ?>
+      <section class="card glass">
+        <h2 class="card-title">Waiting for this creator to onboard</h2>
+        <p class="muted" style="margin:0 0 12px;font-size:14px">Send them this personal link on Discord. Their answers will appear here once they finish.</p>
+        <div class="copy-row">
+          <input class="input" id="inviteLink" readonly value="<?= e(full_url('?t=' . $c['token'])) ?>">
+          <button class="btn btn-sm" type="button" data-copy="inviteLink"><?= icon('copy') ?> Copy</button>
+        </div>
+      </section>
+    <?php endif; ?>
+
+    <?php foreach ($groupTitles as $group => $title):
+        if (!can_see_group($group)) continue;
+        $groupQs = array_filter($questions, fn($q) => $q['group'] === $group && $q['type'] !== 'file');
+        $groupFiles = $group === 'audience' ? array_filter($questions, fn($q) => $q['type'] === 'file') : [];
+        if (!$groupQs && !$groupFiles) continue;
+    ?>
+      <section class="card glass">
+        <h2 class="card-title"><?= e($title) ?></h2>
+        <dl class="answers">
+          <?php foreach ($groupQs as $q):
+              $fallback = isset($q['column']) ? ($c[$q['column']] ?? '') : '';
+              $ans = display_answer($data[$q['key']] ?? $fallback); ?>
+            <div class="answer"><dt><?= e($q['label']) ?></dt><dd><?= $ans !== '' ? e($ans) : '<span class="muted">—</span>' ?></dd></div>
+          <?php endforeach; ?>
+        </dl>
+        <?php if ($groupFiles): ?>
+          <h3 class="label" style="margin:18px 0 10px">Uploaded screenshots</h3>
+          <?php if (!$files): ?>
+            <p class="muted" style="margin:0;font-size:14px">None uploaded.</p>
+          <?php else: ?>
+            <div class="files">
+              <?php foreach ($files as $i => $file): $url = base_url('admin/file.php?id=' . $c['id'] . '&i=' . $i); ?>
+                <?php if ($file['mime'] === 'application/pdf'): ?>
+                  <a class="file-thumb pdf" href="<?= e($url) ?>" target="_blank" rel="noopener"><span><?= icon('file') ?><br><?= e($file['name']) ?></span></a>
+                <?php else: ?>
+                  <a class="file-thumb" href="<?= e($url) ?>" target="_blank" rel="noopener"><img src="<?= e($url) ?>" alt="<?= e($file['name']) ?>" loading="lazy"></a>
+                <?php endif; ?>
+              <?php endforeach; ?>
+            </div>
+          <?php endif; ?>
+        <?php endif; ?>
+      </section>
+    <?php endforeach; ?>
+  </div>
+
+  <div>
+    <?php if ($canTags || $canNotes || $canManager || $canContract): ?>
+    <section class="card glass">
+      <h2 class="card-title">Manage</h2>
+      <form method="post">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="save">
+        <?php if ($canManager): ?>
+          <label class="field"><span>Assigned manager</span>
+            <select class="input" name="manager_id">
+              <option value="">Unassigned</option>
+              <?php foreach ($managers as $m): ?><option value="<?= (int)$m['id'] ?>"<?= (int)$c['manager_id'] === (int)$m['id'] ? ' selected' : '' ?>><?= e($m['name']) ?></option><?php endforeach; ?>
+            </select>
+          </label>
+        <?php endif; ?>
+        <?php if ($canContract): ?>
+          <label class="field"><span>Contract (DocuSign)</span>
+            <select class="input" name="contract_status">
+              <?php foreach (CONTRACT_STATUSES as $k => $v): ?><option value="<?= e($k) ?>"<?= $c['contract_status'] === $k ? ' selected' : '' ?>><?= e($v) ?></option><?php endforeach; ?>
+            </select>
+          </label>
+        <?php endif; ?>
+        <?php if ($canTags): ?>
+          <label class="field"><span>Tags (comma separated)</span>
+            <input class="input" name="tags" list="tagList" value="<?= e((string)$c['tags']) ?>" placeholder="e.g. UK, High FTD, Kick">
+            <datalist id="tagList"><?php foreach (all_tags() as $t): ?><option value="<?= e($t) ?>"><?php endforeach; ?></datalist>
+          </label>
+        <?php endif; ?>
+        <?php if ($canNotes): ?>
+          <label class="field"><span>Internal notes</span>
+            <textarea class="input" name="notes" rows="5" placeholder="Only the team can see this."><?= e((string)$c['notes']) ?></textarea>
+          </label>
+        <?php endif; ?>
+        <button class="btn btn-primary btn-block" type="submit">Save changes</button>
+      </form>
+    </section>
+    <?php endif; ?>
+
+    <section class="card glass">
+      <h2 class="card-title">Details</h2>
+      <div class="kv">
+        <div><span>Manager</span><strong><?= e($c['manager_name'] ?: 'Unassigned') ?></strong></div>
+        <div><span>Created</span><strong><?= e(fmt_date($c['created_at'], 'j M Y, H:i')) ?></strong></div>
+        <div><span>Onboarded</span><strong><?= e(fmt_date($c['onboarded_at'], 'j M Y, H:i')) ?></strong></div>
+        <?php if (is_role('owner', 'finance')): ?>
+          <div><span>T&amp;Cs accepted</span><strong><?= e(fmt_date($c['terms_accepted_at'], 'j M Y, H:i')) ?></strong></div>
+          <?php if ($c['terms_ip']): ?><div><span>Accepted from IP</span><strong><?= e($c['terms_ip']) ?></strong></div><?php endif; ?>
+        <?php endif; ?>
+      </div>
+    </section>
+
+    <?php if ($canDelete): ?>
+    <section class="card glass">
+      <form method="post" data-confirm="Delete this creator and their uploaded files? This cannot be undone.">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="delete">
+        <button class="btn btn-danger btn-block" type="submit"><?= icon('trash') ?> Delete creator</button>
+      </form>
+    </section>
+    <?php endif; ?>
+  </div>
+</div>
+<?php admin_footer();
