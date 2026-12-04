@@ -5,34 +5,8 @@ require APP_ROOT . '/includes/admin_layout.php';
 $u = require_login();
 [$scope, $sp] = creator_scope();
 
-// ---- filters
-$f = [
-    'q'        => trim((string)($_GET['q'] ?? '')),
-    'status'   => (string)($_GET['status'] ?? ''),
-    'vertical' => (string)($_GET['vertical'] ?? ''),
-    'contract' => (string)($_GET['contract'] ?? ''),
-    'tag'      => (string)($_GET['tag'] ?? ''),
-    'manager'  => (string)($_GET['manager'] ?? ''),
-];
-$where = [$scope];
-$params = $sp;
-if ($f['q'] !== '') {
-    $where[] = '(c.full_name LIKE ? OR c.email LIKE ? OR c.discord LIKE ? OR c.country LIKE ? OR c.tags LIKE ?)';
-    $like = '%' . $f['q'] . '%';
-    array_push($params, $like, $like, $like, $like, $like);
-}
-if (isset(CREATOR_STATUSES[$f['status']])) { $where[] = 'c.status = ?'; $params[] = $f['status']; }
-if ($f['vertical'] !== '') { $where[] = 'c.vertical = ?'; $params[] = $f['vertical']; }
-if (isset(CONTRACT_STATUSES[$f['contract']])) { $where[] = 'c.contract_status = ?'; $params[] = $f['contract']; }
-if ($f['tag'] !== '') {
-    // Tags are stored as "UK, Gambling, VIP" — match one whole tag, case-insensitive.
-    $wrapped = db_driver() === 'sqlite' ? "(', ' || LOWER(c.tags) || ',')" : "CONCAT(', ', LOWER(c.tags), ',')";
-    $where[] = "$wrapped LIKE ?";
-    $params[] = '%, ' . mb_strtolower($f['tag']) . ',%';
-}
-if ($f['manager'] === 'none') { $where[] = 'c.manager_id IS NULL'; }
-elseif (ctype_digit($f['manager'])) { $where[] = 'c.manager_id = ?'; $params[] = (int)$f['manager']; }
-$whereSql = implode(' AND ', $where);
+// ---- filters (shared with export.php)
+[$f, $whereSql, $params] = creator_filters($_GET);
 
 // ---- paging
 $perPage = 25;
@@ -42,12 +16,14 @@ $pages   = max(1, (int)ceil($total / $perPage));
 $page    = min($page, $pages);
 $offset  = ($page - 1) * $perPage;
 
-$rows = q("SELECT c.*, m.name AS manager_name FROM creators c LEFT JOIN users m ON m.id = c.manager_id
+$rows = q("SELECT c.*, m.name AS manager_name, fm.name AS form_name FROM creators c
+           LEFT JOIN users m ON m.id = c.manager_id LEFT JOIN forms fm ON fm.id = c.form_id
            WHERE $whereSql ORDER BY COALESCE(c.onboarded_at, c.created_at) DESC LIMIT $perPage OFFSET $offset", $params)->fetchAll();
 
 $verticals = q("SELECT DISTINCT c.vertical FROM creators c WHERE $scope AND c.vertical IS NOT NULL ORDER BY c.vertical", $sp)->fetchAll(PDO::FETCH_COLUMN);
 $tags = all_tags();
 $managers = is_role('owner', 'finance') ? managers_list() : [];
+$forms = all_forms();
 $qs = fn(array $over) => '?' . http_build_query(array_filter(array_merge($f, $over), fn($v) => $v !== '' && $v !== null));
 
 admin_header('Creators', 'creators');
@@ -71,6 +47,12 @@ admin_header('Creators', 'creators');
       <option value="">Any vertical</option>
       <?php foreach ($verticals as $v): ?><option<?= $f['vertical'] === $v ? ' selected' : '' ?>><?= e($v) ?></option><?php endforeach; ?>
     </select>
+    <?php if (count($forms) > 1): ?>
+    <select class="input" name="form" onchange="this.form.submit()">
+      <option value="">Any form</option>
+      <?php foreach ($forms as $fm): ?><option value="<?= (int)$fm['id'] ?>"<?= $f['form'] === (string)$fm['id'] ? ' selected' : '' ?>><?= e($fm['name']) ?></option><?php endforeach; ?>
+    </select>
+    <?php endif; ?>
     <?php if (can_see_group('contract')): ?>
     <select class="input" name="contract" onchange="this.form.submit()">
       <option value="">Any contract</option>
@@ -110,7 +92,7 @@ admin_header('Creators', 'creators');
           <td><div class="who"><span class="avatar"><?= e(initials((string)($c['full_name'] ?: '?'))) ?></span><div>
             <strong><?= e($c['full_name'] ?: 'Awaiting onboarding') ?></strong>
             <small><?= e($c['discord'] ?: ($c['email'] ?: '—')) ?></small></div></div></td>
-          <td><?= e($c['vertical'] ?: '—') ?></td>
+          <td><?= e($c['vertical'] ?: '—') ?><?php if (count($forms) > 1 && $c['form_name']): ?><br><small class="muted"><?= e($c['form_name']) ?></small><?php endif; ?></td>
           <td><?= can_see_group('audience') ? e($c['followers'] ?: '—') : '<span class="muted">—</span>' ?></td>
           <td><div class="tags"><?php foreach (array_slice(creator_tags($c), 0, 3) as $t): ?><span class="tag"><?= e($t) ?></span><?php endforeach; ?></div></td>
           <td><?= status_badge($c['status']) ?></td>

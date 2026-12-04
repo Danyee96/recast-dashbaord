@@ -283,19 +283,21 @@ function initials(string $name): string
 function notify_new_creator(array $creator): void
 {
     $name = $creator['full_name'] ?: 'A creator';
-    $link = full_url('admin/creator.php?id=' . $creator['id']);
-    $lines = [
+    notify_team('New creator onboarded: ' . $name, [
         "$name just completed onboarding.",
         'Vertical: ' . ($creator['vertical'] ?: '—'),
         'Discord: ' . ($creator['discord'] ?: '—'),
-        'View profile: ' . $link,
-    ];
+    ], full_url('admin/creator.php?id=' . $creator['id']));
+}
 
+/** Sends a team notification by email and/or Discord webhook (both optional, set in config.php). */
+function notify_team(string $title, array $lines, string $link): void
+{
     $to = trim((string)cfg('notify_email', ''));
     if ($to !== '') {
         $headers = 'From: ' . cfg('site_name') . ' Portal <' . cfg('mail_from') . ">\r\n"
                  . "Content-Type: text/plain; charset=UTF-8\r\n";
-        @mail($to, 'New creator onboarded: ' . $name, implode("\n", $lines), $headers);
+        @mail($to, $title, implode("\n", array_merge($lines, ['', 'Open: ' . $link])), $headers);
     }
 
     $hook = trim((string)cfg('discord_webhook', ''));
@@ -303,10 +305,10 @@ function notify_new_creator(array $creator): void
         $payload = json_encode([
             'username' => cfg('site_name') . ' Portal',
             'embeds'   => [[
-                'title'       => 'New creator onboarded: ' . $name,
+                'title'       => mb_substr($title, 0, 250),
                 'url'         => $link,
                 'color'       => 0x2B7CEE,
-                'description' => implode("\n", array_slice($lines, 1, 2)),
+                'description' => implode("\n", array_slice($lines, 1)),
             ]],
         ]);
         $ctx = stream_context_create(['http' => [
@@ -318,4 +320,45 @@ function notify_new_creator(array $creator): void
         ]]);
         @file_get_contents($hook, false, $ctx);
     }
+}
+
+// ---------------------------------------------------------------- creator list filters
+
+/**
+ * Reads the Creators page filters from $_GET and builds the WHERE clause.
+ * Shared by the Creators page and the CSV export so both always match.
+ * Returns [filters, whereSql, params].
+ */
+function creator_filters(array $get): array
+{
+    [$scope, $sp] = creator_scope();
+    $f = [
+        'q'        => trim((string)($get['q'] ?? '')),
+        'status'   => (string)($get['status'] ?? ''),
+        'vertical' => (string)($get['vertical'] ?? ''),
+        'contract' => (string)($get['contract'] ?? ''),
+        'tag'      => (string)($get['tag'] ?? ''),
+        'manager'  => (string)($get['manager'] ?? ''),
+        'form'     => (string)($get['form'] ?? ''),
+    ];
+    $where = [$scope];
+    $params = $sp;
+    if ($f['q'] !== '') {
+        $where[] = '(c.full_name LIKE ? OR c.email LIKE ? OR c.discord LIKE ? OR c.country LIKE ? OR c.tags LIKE ?)';
+        $like = '%' . $f['q'] . '%';
+        array_push($params, $like, $like, $like, $like, $like);
+    }
+    if (isset(CREATOR_STATUSES[$f['status']])) { $where[] = 'c.status = ?'; $params[] = $f['status']; }
+    if ($f['vertical'] !== '') { $where[] = 'c.vertical = ?'; $params[] = $f['vertical']; }
+    if (isset(CONTRACT_STATUSES[$f['contract']]) && can_see_group('contract')) { $where[] = 'c.contract_status = ?'; $params[] = $f['contract']; }
+    if ($f['tag'] !== '') {
+        // Tags are stored as "UK, Gambling, VIP" — match one whole tag, case-insensitive.
+        $wrapped = db_driver() === 'sqlite' ? "(', ' || LOWER(c.tags) || ',')" : "CONCAT(', ', LOWER(c.tags), ',')";
+        $where[] = "$wrapped LIKE ?";
+        $params[] = '%, ' . mb_strtolower($f['tag']) . ',%';
+    }
+    if ($f['manager'] === 'none') { $where[] = 'c.manager_id IS NULL'; }
+    elseif (ctype_digit($f['manager'])) { $where[] = 'c.manager_id = ?'; $params[] = (int)$f['manager']; }
+    if (ctype_digit($f['form'])) { $where[] = 'c.form_id = ?'; $params[] = (int)$f['form']; }
+    return [$f, implode(' AND ', $where), $params];
 }

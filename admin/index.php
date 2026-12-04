@@ -86,13 +86,23 @@ admin_header('Dashboard', 'dashboard');
     </section>
 
     <section class="card glass">
-      <h2 class="card-title">Onboarding link</h2>
-      <p class="muted" style="margin:0 0 12px;font-size:13.5px">Share this in Discord. For a creator-specific link, use Invite links.</p>
-      <div class="copy-row">
-        <input class="input" id="openLink" readonly value="<?= e(full_url('')) ?>">
-        <button class="btn btn-sm" type="button" data-copy="openLink"><?= icon('copy') ?></button>
+      <h2 class="card-title">Form links <?php if (is_role('owner')): ?><a class="btn btn-sm" href="<?= e(base_url('admin/forms.php')) ?>">Manage</a><?php endif; ?></h2>
+      <p class="muted" style="margin:0 0 12px;font-size:13.5px">Share in Discord. For a creator-specific link, use Invite links.</p>
+      <div style="display:grid;gap:12px">
+        <?php foreach (all_forms(true) as $fm): ?>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px">
+              <strong><?= e($fm['name']) ?></strong>
+              <?php if ($fm['is_default']): ?><span class="badge badge-blue" style="height:20px;font-size:11px">Main link</span><?php endif; ?>
+            </div>
+            <div class="copy-row">
+              <input class="input" id="fl<?= (int)$fm['id'] ?>" readonly value="<?= e($fm['is_default'] ? full_url('') : form_link($fm)) ?>">
+              <button class="btn btn-sm" type="button" data-copy="fl<?= (int)$fm['id'] ?>"><?= icon('copy') ?></button>
+            </div>
+          </div>
+        <?php endforeach; ?>
       </div>
-      <?php if (!cfg('allow_open_onboarding')): ?><p class="muted" style="font-size:12.5px;margin:10px 0 0">Open link is turned off in config.php — only personal invite links work.</p><?php endif; ?>
+      <?php if (!cfg('allow_open_onboarding')): ?><p class="muted" style="font-size:12.5px;margin:10px 0 0">The main link is turned off in config.php. Form links and personal invites still work.</p><?php endif; ?>
     </section>
   </div>
 </div>

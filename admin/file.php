@@ -1,15 +1,27 @@
 <?php
-/** Serves a creator's uploaded screenshot to signed-in team members who can see audience stats. */
+/**
+ * Serves a creator's uploaded file to signed-in team members who are allowed
+ * to see the question it was uploaded to (same rule as the profile page).
+ */
 require dirname(__DIR__) . '/includes/bootstrap.php';
 
 require_login();
-if (!can_see_group('audience')) {
+$c = find_visible_creator((int)($_GET['id'] ?? 0));
+$index = (int)($_GET['i'] ?? -1);
+$file = null;
+$group = null;
+foreach ($c ? creator_answers($c) : [] as $a) {
+    foreach ($a['files'] as $f) {
+        if ($f['index'] === $index) {
+            $file = $f;
+            $group = $a['group'];
+        }
+    }
+}
+if ($file && !can_see_group($group)) {
     http_response_code(403);
     exit('No access.');
 }
-$c = find_visible_creator((int)($_GET['id'] ?? 0));
-$files = $c ? creator_files($c) : [];
-$file = $files[(int)($_GET['i'] ?? -1)] ?? null;
 $path = $file ? realpath(APP_ROOT . '/' . $file['path']) : false;
 $root = realpath(APP_ROOT . '/storage/uploads');
 

@@ -1,44 +1,33 @@
 <?php
 /**
- * CSV export (opens in Excel or File → Import in Google Sheets).
- * Respects the same filters as the Creators page and each role's access.
+ * CSV export (opens in Excel, or File → Import in Google Sheets).
+ * Uses the same filters as the Creators page and respects each role's access.
+ * Creators from different forms are exported together: each question becomes a column.
  */
 require dirname(__DIR__) . '/includes/bootstrap.php';
 
 require_login();
-[$scope, $sp] = creator_scope();
-$questions = require APP_ROOT . '/includes/questions.php';
+[$f, $whereSql, $params] = creator_filters($_GET);
 
-$where = [$scope];
-$params = $sp;
-$q = trim((string)($_GET['q'] ?? ''));
-if ($q !== '') {
-    $where[] = '(c.full_name LIKE ? OR c.email LIKE ? OR c.discord LIKE ? OR c.country LIKE ? OR c.tags LIKE ?)';
-    $like = '%' . $q . '%';
-    array_push($params, $like, $like, $like, $like, $like);
+$rows = q("SELECT c.*, u.name AS manager_name, fm.name AS form_name FROM creators c
+           LEFT JOIN users u ON u.id = c.manager_id LEFT JOIN forms fm ON fm.id = c.form_id
+           WHERE $whereSql ORDER BY COALESCE(c.onboarded_at, c.created_at) DESC", $params)->fetchAll();
+
+// Build the question columns from every visible answer, in order of first appearance.
+$columns = [];   // key => label
+$perRow  = [];
+foreach ($rows as $i => $c) {
+    $perRow[$i] = [];
+    foreach (creator_answers($c) as $a) {
+        if ($a['type'] === 'file' || !can_see_group($a['group'])) {
+            continue;
+        }
+        $columns[$a['key']] = $columns[$a['key']] ?? $a['label'];
+        $perRow[$i][$a['key']] = display_answer($a['value']);
+    }
 }
-if (isset(CREATOR_STATUSES[$_GET['status'] ?? ''])) { $where[] = 'c.status = ?'; $params[] = $_GET['status']; }
-if (($_GET['vertical'] ?? '') !== '') { $where[] = 'c.vertical = ?'; $params[] = $_GET['vertical']; }
-if (isset(CONTRACT_STATUSES[$_GET['contract'] ?? ''])) { $where[] = 'c.contract_status = ?'; $params[] = $_GET['contract']; }
-if (($_GET['tag'] ?? '') !== '') {
-    $wrapped = db_driver() === 'sqlite' ? "(', ' || LOWER(c.tags) || ',')" : "CONCAT(', ', LOWER(c.tags), ',')";
-    $where[] = "$wrapped LIKE ?";
-    $params[] = '%, ' . mb_strtolower((string)$_GET['tag']) . ',%';
-}
-$m = (string)($_GET['manager'] ?? '');
-if ($m === 'none') { $where[] = 'c.manager_id IS NULL'; }
-elseif (ctype_digit($m)) { $where[] = 'c.manager_id = ?'; $params[] = (int)$m; }
 
-$rows = q('SELECT c.*, u.name AS manager_name FROM creators c LEFT JOIN users u ON u.id = c.manager_id WHERE '
-          . implode(' AND ', $where) . ' ORDER BY COALESCE(c.onboarded_at, c.created_at) DESC', $params)->fetchAll();
-
-$visibleQs = array_values(array_filter($questions, fn($x) => $x['type'] !== 'file' && can_see_group($x['group'])));
-
-$header = ['ID', 'Status'];
-foreach ($visibleQs as $x) {
-    $header[] = $x['label'];
-}
-$header = array_merge($header, ['Tags', 'Manager']);
+$header = array_merge(['ID', 'Form', 'Status'], array_values($columns), ['Tags', 'Manager']);
 if (can_see_group('contract')) {
     array_push($header, 'Contract status', 'T&Cs accepted');
 }
@@ -55,12 +44,10 @@ header('Content-Disposition: attachment; filename="recast-creators-' . date('Y-m
 $out = fopen('php://output', 'w');
 fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM for Excel
 fputcsv($out, $header);
-foreach ($rows as $c) {
-    $data = creator_data($c);
-    $line = [$c['id'], CREATOR_STATUSES[$c['status']] ?? $c['status']];
-    foreach ($visibleQs as $x) {
-        $fallback = isset($x['column']) ? ($c[$x['column']] ?? '') : '';
-        $line[] = $safe(display_answer($data[$x['key']] ?? $fallback));
+foreach ($rows as $i => $c) {
+    $line = [$c['id'], $c['form_name'] ?? '', CREATOR_STATUSES[$c['status']] ?? $c['status']];
+    foreach (array_keys($columns) as $key) {
+        $line[] = $safe($perRow[$i][$key] ?? '');
     }
     $line[] = $safe($c['tags']);
     $line[] = $safe($c['manager_name']);

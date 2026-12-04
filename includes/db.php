@@ -50,14 +50,31 @@ function db_driver(): string
     return cfg('db')['driver'] ?? 'mysql';
 }
 
-function tables_exist(): bool
+function table_exists(string $table): bool
 {
     try {
-        db()->query('SELECT 1 FROM users LIMIT 1');
+        db()->query("SELECT 1 FROM $table LIMIT 1");
         return true;
     } catch (Throwable $e) {
         return false;
     }
+}
+
+/**
+ * True once setup has run. Also upgrades an older install (before multiple
+ * forms existed) in place, so updating the files never needs a manual SQL step.
+ */
+function tables_exist(): bool
+{
+    static $ok = null;
+    if ($ok !== null) {
+        return $ok;
+    }
+    $ok = table_exists('users');
+    if ($ok) {
+        upgrade_schema();
+    }
+    return $ok;
 }
 
 function install_schema(): void
@@ -67,4 +84,78 @@ function install_schema(): void
     foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) {
         db()->exec($stmt);
     }
+    seed_default_form();
+    seed_contract_template();
+}
+
+/** A starter contract template with clearly marked placeholders for Recast's own wording. */
+function seed_contract_template(): void
+{
+    if ((int)q_value('SELECT COUNT(*) FROM contract_templates') > 0) {
+        return;
+    }
+    $body = <<<TXT
+This agreement is made on {{date}} between **{{company}}** and **{{legal_name}}** ("the Creator"), contactable at {{email}}.
+
+## 1. Services
+[Recast to describe what it will do for the Creator, e.g. sourcing and negotiating brand deals.]
+
+## 2. Fees
+[Recast to set out its commission or fee, and when it is paid.]
+
+## 3. Term
+[Recast to set how long the agreement lasts and how either side can end it.]
+
+## 4. Confidentiality
+[Recast to insert its confidentiality / NDA wording.]
+
+## 5. Signatures
+By signing below, the Creator confirms they have read and agree to this agreement.
+TXT;
+    q('INSERT INTO contract_templates (name, title, body, created_at, updated_at) VALUES (?,?,?,?,?)',
+      ['Creator agreement (starter — replace the [bracketed] parts)', '{{company}} Creator Agreement', $body, now(), now()]);
+}
+
+function upgrade_schema(): void
+{
+    $addedFormColumn = false;
+    if (table_exists('creators')) {
+        try {
+            db()->query('SELECT form_id FROM creators LIMIT 1');
+        } catch (PDOException $e) {
+            if (!in_array($e->errorInfo[0] ?? '', ['HY000', '42S22'], true)) {
+                throw $e;
+            }
+            db()->exec('ALTER TABLE creators ADD COLUMN form_id ' . (db_driver() === 'sqlite' ? 'INTEGER NULL' : 'INT UNSIGNED NULL'));
+            $addedFormColumn = true;
+        }
+    }
+    if (!$addedFormColumn && table_exists('forms') && table_exists('contracts')) {
+        return;
+    }
+    // The SQLite schema indexes form_id, so add the legacy column before applying it.
+    install_schema();
+    $default = (int)q_value('SELECT id FROM forms WHERE is_default = 1 LIMIT 1');
+    if ($default) {
+        q('UPDATE creators SET form_id = ? WHERE form_id IS NULL', [$default]);
+    }
+}
+
+/** Creates the starter form from includes/questions.php if no forms exist yet. */
+function seed_default_form(): void
+{
+    if ((int)q_value('SELECT COUNT(*) FROM forms') > 0) {
+        return;
+    }
+    $questions = sanitize_questions(require APP_ROOT . '/includes/questions.php');
+    q('INSERT INTO forms (name, slug, audience, welcome_title, intro, questions, is_default, active, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,1,1,?,?)', [
+        'Creator onboarding',
+        'creators',
+        'All creators',
+        'Welcome to Recast.',
+        'A few quick questions so we can match you with the right brands and deals.',
+        json_encode($questions, JSON_UNESCAPED_UNICODE),
+        now(), now(),
+    ]);
 }

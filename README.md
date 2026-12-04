@@ -12,10 +12,16 @@ Hostinger plan, and you edit it in VS Code like normal files.
 |---|---|
 | `index.php` | The creator onboarding form (one question at a time) |
 | `thank-you.php` | The "You're in" screen with the **Back to Discord** button |
+| `sign.php` | The contract signing page creators open from their signing link |
 | `terms.php` | The Terms & Conditions page. **Replace the placeholder with Recast's real T&Cs + NDA clause** |
-| `admin/` | The team dashboard: creators, invites, team & access, CSV export |
+| `admin/` | The team dashboard: creators, invites, **contracts**, **forms (form builder)**, team & access, CSV export |
 | `config.php` | **The only settings file**: database, Discord link, notifications |
-| `includes/questions.php` | **The onboarding questions.** Edit, add or reorder them here |
+| `includes/questions.php` | The starter form's questions (used once, at setup). After that, edit forms in **Admin → Forms** |
+| `includes/forms.php` | Form helpers (question types, who-can-see rules, saving answers) |
+| `includes/contracts.php` | Contract helpers (placeholders, formatting, signed copy) |
+| `assets/js/sign.js` | The signature pad (draw with finger/mouse, or type) |
+| `assets/css/document.css` | The white, printable contract page (Print → Save as PDF) |
+| `assets/js/form-builder.js` | The drag-free form builder used in Admin → Forms |
 | `assets/css/app.css` | All styling (Recast colours + glass UI) |
 | `assets/img/logo.webp` | The Recast logo (replace it with a higher-res file if you have one) |
 | `storage/uploads/` | Creators' uploaded screenshots (private, not publicly accessible) |
@@ -40,8 +46,10 @@ Hostinger plan, and you edit it in VS Code like normal files.
    Make sure the files sit directly in that folder (you should see `index.php` there).
 
 4. **Run setup**
-   Open `https://your-domain/admin/setup.php`. It creates the tables and your first **Owner**
-   login. The setup page locks itself after that.
+   Open `https://your-domain/admin/setup.php`. It creates the tables, the starter form and your
+   first **Owner** login. The setup page locks itself after that.
+   (Already running an older version? Just upload the new files. The database updates itself
+   on the next page load, and existing creators keep their answers.)
 
 5. **Turn on SSL**
    hPanel → **Security → SSL**. Then uncomment the 3 "force HTTPS" lines in `.htaccess`.
@@ -87,29 +95,71 @@ Set the driver back to `mysql` (and `debug` back to `false`) before uploading to
 **On each creator profile**: assign a manager, add tags, set contract status
 (Not sent / Sent / Signed, since DocuSign stays as it is now), and keep internal notes.
 
-**Creators page**: search, filter by status / vertical / contract / tag / manager, and
+**Creators page**: search, filter by status / vertical / form / contract / tag / manager, and
 **Export CSV** (opens in Excel, or Google Sheets → File → Import).
 
 ---
 
-## Changing the questions
+## Forms (Admin → Forms, Owners only)
 
-Open `includes/questions.php`. Each question is one block:
+You can run several onboarding forms at once, e.g. one for gambling streamers and one for
+OnlyFans / Telegram talent.
 
-```php
-[
-    'key' => 'country',        // unique id, don't rename after going live
-    'type' => 'text',          // text | email | textarea | choice | multi | file
-    'required' => true,
-    'group' => 'basic',        // basic = everyone, audience = owners+managers, contract = owners+finance
-    'label' => 'Which country are you based in?',
-    'help' => 'Optional small text under the question',
-    'placeholder' => 'e.g. United Kingdom',
-    // 'options' => ['A', 'B'], // for choice / multi
-],
-```
+- **Create form**: type a name, then add questions in the builder.
+- **Question types**: Short answer, Email, Long answer, Single choice, Multiple choice, File upload.
+- For each question you set: the question text, help text, placeholder, options (for choices),
+  **Required** on/off, and **who in the team can see the answer**:
+  - *Everyone on the team*
+  - *Owners & managers* (audience stats, hidden from Finance)
+  - *Owners & finance* (contract details, hidden from Managers)
+- **Also use it as**: links an answer to the creator's Name / Email / Discord / Country /
+  Vertical / Followers, so it shows in the creators list and filters.
+- Reorder with the up/down arrows, duplicate or delete a question, then **Save form**.
+- **Preview** opens the form exactly as creators see it. Nothing is saved in preview.
+- The Terms & Conditions step is always added at the end of every form.
 
-Add, remove or reorder blocks and save. The form, the admin profile and the CSV all update on their own.
+**Which form does a creator get?**
+| Link | Form |
+|---|---|
+| Main link `https://your-domain/` | The **default** form (Forms → *Make default*) |
+| Form link `https://your-domain/?f=form-name` | That form. Copy it from the Forms page |
+| Personal invite `https://your-domain/?t=…` | The form you pick when creating the invite |
+
+- **Switch off** a form to close its link. The default form always stays on.
+- A form can be deleted only if no creator has used it (otherwise switch it off).
+- Editing a form never changes answers creators already gave: each answer keeps the
+  question text it was asked with.
+
+## Contracts (Admin → Contracts, Owners & Finance)
+
+Write a contract, send a link, the creator signs on their phone or computer.
+
+1. **New contract**: pick the creator (or type the name/email of someone else), then load a
+   **template** or write the text yourself.
+2. Click **Insert a detail** to add placeholders such as `{{legal_name}}`, `{{email}}` or
+   `{{date}}`. They fill in automatically from the creator's onboarding answers. The preview
+   on the right shows exactly what the signer will see (yellow = no value yet).
+3. **Save draft** to finish later, or **Create signing link**. The text is then locked.
+4. Send the link. Use **Copy**, **Copy message** (a ready-made Discord message) or **Email it**.
+5. The creator opens the link, reads the contract, and signs by **drawing** (finger, mouse
+   or pen) or **typing** their name. Then they tick "I agree" and press **Sign contract**.
+6. You see it as **Signed** with the signature, a timeline (created / opened / signed), the
+   signer's IP and a document fingerprint. **Signed copy / PDF** opens a clean white page to
+   print or save as PDF. The creator can download the same copy.
+
+- Contract statuses: Draft → Sent → Opened → Signed, or **Cancelled** (the link stops working).
+- The creator's contract status on their profile updates on its own (Sent / Signed).
+- **Templates** tab: save reusable contract texts. A starter template is included with
+  `[bracketed]` parts. **Recast must replace those with its own legal wording.**
+- Formatting in contract text: `# Heading`, `## Sub-heading`, `- bullet`, `**bold**`,
+  and a blank line for a new paragraph.
+- Managers can't see contracts. Owners and Finance can.
+- You get an email / Discord webhook notification when a contract is signed (if set in `config.php`).
+
+**Good to know:** this records an electronic signature with a clear audit trail (time, IP,
+device, document fingerprint). For high-value or regulated deals, Recast may still prefer
+DocuSign. Both can be used side by side, since a creator's contract status can also be set
+by hand.
 
 ## Changing the look
 All colours are at the top of `assets/css/app.css` (`--blue`, `--glass`, etc.).

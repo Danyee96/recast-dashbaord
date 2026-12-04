@@ -23,6 +23,8 @@ function icon(string $name): string
         'back'        => '<path d="M19 12H5M11 6l-6 6 6 6"/>',
         'file'        => '<path d="M14 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3.5V8h4.5"/>',
         'inbox'       => '<path d="M4 13.5 6.5 5h11l2.5 8.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20"/>',
+        'pen'         => '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="m14.5 7.5 3 3"/>',
+        'sign'        => '<path d="M3 17c3-1 4-9 6-9s-1 9 1 9 3-4 4-4 1 3 2 3 2-1 3-2"/><path d="M3 21h18"/>',
         'trash'       => '<path d="M5 7h14M10 4h4M7 7l1 13h8l1-13"/>',
     ];
     $p = $paths[$name] ?? '';

@@ -22,9 +22,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($mid && !q_value("SELECT COUNT(*) FROM users WHERE id = ? AND active = 1 AND role IN ('owner','manager')", [$mid])) {
             $mid = 0;
         }
+        $formId = (int)($_POST['form_id'] ?? 0);
+        $chosen = $formId ? find_form($formId) : null;
+        $formId = ($chosen && $chosen['active']) ? (int)$chosen['id'] : (int)(default_form()['id'] ?? 0);
         $token = random_token(16);
-        q('INSERT INTO creators (token, full_name, discord, tags, manager_id, status, created_at, updated_at) VALUES (?,?,?,?,?,\'invited\',?,?)',
-          [$token, $name ?: null, $discord ?: null, $tags ?: null, $mid ?: null, now(), now()]);
+        q('INSERT INTO creators (token, form_id, full_name, discord, tags, manager_id, status, created_at, updated_at) VALUES (?,?,?,?,?,?,\'invited\',?,?)',
+          [$token, $formId ?: null, $name ?: null, $discord ?: null, $tags ?: null, $mid ?: null, now(), now()]);
         flash('success', 'Invite link created. Copy it and send it to the creator on Discord.');
         redirect('admin/invites.php?new=' . urlencode($token));
     }
@@ -43,9 +46,12 @@ if (preg_match('/^[a-f0-9]{32}$/', $newToken)
     $newLink = full_url('?t=' . $newToken);
 }
 
-$pending = q("SELECT c.*, m.name AS manager_name FROM creators c LEFT JOIN users m ON m.id = c.manager_id
+$pending = q("SELECT c.*, m.name AS manager_name, f.name AS form_name FROM creators c
+              LEFT JOIN users m ON m.id = c.manager_id LEFT JOIN forms f ON f.id = c.form_id
               WHERE $scope AND c.status = 'invited' ORDER BY c.created_at DESC", $sp)->fetchAll();
 $managers = is_role('owner') ? managers_list() : [];
+$forms = all_forms(true);
+$defaultId = (int)(default_form()['id'] ?? 0);
 
 admin_header('Invite links', 'invites');
 ?>
@@ -61,14 +67,15 @@ admin_header('Invite links', 'invites');
     <?php else: ?>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>Creator</th><th>Link</th><th>Manager</th><th></th></tr></thead>
+          <thead><tr><th>Creator</th><th>Form</th><th>Link</th><th>Manager</th><th></th></tr></thead>
           <tbody>
           <?php foreach ($pending as $c): ?>
             <tr>
               <td><div class="who"><span class="avatar"><?= e(initials((string)($c['full_name'] ?: '?'))) ?></span><div>
                 <strong><?= e($c['full_name'] ?: 'Unnamed invite') ?></strong>
                 <small><?= e($c['discord'] ?: fmt_date($c['created_at'])) ?></small></div></div></td>
-              <td style="min-width:240px"><div class="copy-row">
+              <td><span class="tag"><?= e($c['form_name'] ?: 'Default') ?></span></td>
+              <td style="min-width:220px"><div class="copy-row">
                 <input class="input" id="l<?= (int)$c['id'] ?>" readonly value="<?= e(full_url('?t=' . $c['token'])) ?>">
                 <button class="btn btn-sm" type="button" data-copy="l<?= (int)$c['id'] ?>"><?= icon('copy') ?></button>
               </div></td>
@@ -98,6 +105,13 @@ admin_header('Invite links', 'invites');
     <form method="post">
       <?= csrf_field() ?>
       <input type="hidden" name="action" value="create">
+      <label class="field"><span>Which form should they fill?</span>
+        <select class="input" name="form_id">
+          <?php foreach ($forms as $f): ?>
+            <option value="<?= (int)$f['id'] ?>"<?= (int)$f['id'] === $defaultId ? ' selected' : '' ?>><?= e($f['name']) ?><?= $f['audience'] ? ' — ' . e($f['audience']) : '' ?></option>
+          <?php endforeach; ?>
+        </select>
+      </label>
       <label class="field"><span>Creator name (optional)</span><input class="input" name="full_name" placeholder="Pre-fills the form for them"></label>
       <label class="field"><span>Discord username (optional)</span><input class="input" name="discord"></label>
       <?php if ($managers): ?>

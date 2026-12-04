@@ -1,9 +1,11 @@
 <?php
 /**
  * ============================================================
- *  ONBOARDING QUESTIONS
- *  Edit, add, remove or reorder questions here. The form, the
- *  admin profile page and the CSV export all update automatically.
+ *  STARTER FORM
+ *  These questions are used ONCE, at setup, to create the first
+ *  form ("Creator onboarding"). After that, forms are created and
+ *  edited in the admin: Admin → Forms. Changing this file later
+ *  does not change existing forms.
  * ============================================================
  *
  *  key       unique id, letters/underscores only (don't change after going live)

@@ -68,9 +68,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$questions = require APP_ROOT . '/includes/questions.php';
-$data  = creator_data($c);
-$files = creator_files($c);
+$answers = creator_answers($c);
+$cForm = $c['form_id'] ? find_form((int)$c['form_id']) : null;
 $groupTitles = ['basic' => 'Profile', 'audience' => 'Audience & stats', 'contract' => 'Contract details'];
 $managers = $canManager ? managers_list() : [];
 
@@ -106,35 +105,35 @@ admin_header($c['full_name'] ?: 'Creator', 'creators');
 
     <?php foreach ($groupTitles as $group => $title):
         if (!can_see_group($group)) continue;
-        $groupQs = array_filter($questions, fn($q) => $q['group'] === $group && $q['type'] !== 'file');
-        $groupFiles = $group === 'audience' ? array_filter($questions, fn($q) => $q['type'] === 'file') : [];
-        if (!$groupQs && !$groupFiles) continue;
+        $groupAnswers = array_filter($answers, fn($a) => $a['group'] === $group);
+        if (!$groupAnswers) continue;
     ?>
       <section class="card glass">
         <h2 class="card-title"><?= e($title) ?></h2>
         <dl class="answers">
-          <?php foreach ($groupQs as $q):
-              $fallback = isset($q['column']) ? ($c[$q['column']] ?? '') : '';
-              $ans = display_answer($data[$q['key']] ?? $fallback); ?>
-            <div class="answer"><dt><?= e($q['label']) ?></dt><dd><?= $ans !== '' ? e($ans) : '<span class="muted">—</span>' ?></dd></div>
+          <?php foreach ($groupAnswers as $a): ?>
+            <div class="answer">
+              <dt><?= e($a['label']) ?></dt>
+              <dd>
+                <?php if ($a['type'] === 'file'): ?>
+                  <?php if (!$a['files']): ?><span class="muted">None uploaded</span><?php else: ?>
+                    <div class="files">
+                      <?php foreach ($a['files'] as $file): $url = base_url('admin/file.php?id=' . $c['id'] . '&i=' . $file['index']); ?>
+                        <?php if ($file['mime'] === 'application/pdf'): ?>
+                          <a class="file-thumb pdf" href="<?= e($url) ?>" target="_blank" rel="noopener"><span><?= icon('file') ?><br><?= e($file['name']) ?></span></a>
+                        <?php else: ?>
+                          <a class="file-thumb" href="<?= e($url) ?>" target="_blank" rel="noopener"><img src="<?= e($url) ?>" alt="<?= e($file['name']) ?>" loading="lazy"></a>
+                        <?php endif; ?>
+                      <?php endforeach; ?>
+                    </div>
+                  <?php endif; ?>
+                <?php else: $ans = display_answer($a['value']); ?>
+                  <?= $ans !== '' ? e($ans) : '<span class="muted">—</span>' ?>
+                <?php endif; ?>
+              </dd>
+            </div>
           <?php endforeach; ?>
         </dl>
-        <?php if ($groupFiles): ?>
-          <h3 class="label" style="margin:18px 0 10px">Uploaded screenshots</h3>
-          <?php if (!$files): ?>
-            <p class="muted" style="margin:0;font-size:14px">None uploaded.</p>
-          <?php else: ?>
-            <div class="files">
-              <?php foreach ($files as $i => $file): $url = base_url('admin/file.php?id=' . $c['id'] . '&i=' . $i); ?>
-                <?php if ($file['mime'] === 'application/pdf'): ?>
-                  <a class="file-thumb pdf" href="<?= e($url) ?>" target="_blank" rel="noopener"><span><?= icon('file') ?><br><?= e($file['name']) ?></span></a>
-                <?php else: ?>
-                  <a class="file-thumb" href="<?= e($url) ?>" target="_blank" rel="noopener"><img src="<?= e($url) ?>" alt="<?= e($file['name']) ?>" loading="lazy"></a>
-                <?php endif; ?>
-              <?php endforeach; ?>
-            </div>
-          <?php endif; ?>
-        <?php endif; ?>
       </section>
     <?php endforeach; ?>
   </div>
@@ -177,9 +176,29 @@ admin_header($c['full_name'] ?: 'Creator', 'creators');
     </section>
     <?php endif; ?>
 
+    <?php if (can_manage_contracts()):
+        $contracts = q('SELECT id, title, status, signed_at, sent_at, created_at FROM contracts WHERE creator_id = ? ORDER BY created_at DESC', [$c['id']])->fetchAll(); ?>
+    <section class="card glass">
+      <h2 class="card-title">Contracts <a class="btn btn-sm" href="<?= e(base_url('admin/contract-edit.php?creator=' . $c['id'])) ?>"><?= icon('plus') ?> New</a></h2>
+      <?php if (!$contracts): ?>
+        <p class="muted" style="margin:0;font-size:13.5px">No contracts yet. Create one and send them the signing link.</p>
+      <?php else: ?>
+        <div style="display:grid;gap:8px">
+          <?php foreach ($contracts as $kk): ?>
+            <a class="contract-row" href="<?= e(base_url(($kk['status'] === 'draft' ? 'admin/contract-edit.php?id=' : 'admin/contract.php?id=') . $kk['id'])) ?>">
+              <span><strong><?= e($kk['title']) ?></strong><small><?= e(fmt_date($kk['signed_at'] ?: ($kk['sent_at'] ?: $kk['created_at']))) ?></small></span>
+              <?= contract_state_badge($kk['status']) ?>
+            </a>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+    </section>
+    <?php endif; ?>
+
     <section class="card glass">
       <h2 class="card-title">Details</h2>
       <div class="kv">
+        <div><span>Form</span><strong><?= e($cForm['name'] ?? '—') ?></strong></div>
         <div><span>Manager</span><strong><?= e($c['manager_name'] ?: 'Unassigned') ?></strong></div>
         <div><span>Created</span><strong><?= e(fmt_date($c['created_at'], 'j M Y, H:i')) ?></strong></div>
         <div><span>Onboarded</span><strong><?= e(fmt_date($c['onboarded_at'], 'j M Y, H:i')) ?></strong></div>
