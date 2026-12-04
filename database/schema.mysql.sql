@@ -9,6 +9,14 @@ CREATE TABLE IF NOT EXISTS users (
   last_login_at DATETIME NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS terms_templates (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(160) NOT NULL,
+  body MEDIUMTEXT NOT NULL,
+  created_at DATETIME NOT NULL,
+  updated_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS forms (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(120) NOT NULL,
@@ -16,6 +24,8 @@ CREATE TABLE IF NOT EXISTS forms (
   audience VARCHAR(160) NULL,
   welcome_title VARCHAR(160) NULL,
   intro TEXT NULL,
+  terms_body MEDIUMTEXT NULL,
+  terms_template_id INT UNSIGNED NULL,
   questions MEDIUMTEXT NOT NULL,
   is_default TINYINT(1) NOT NULL DEFAULT 0,
   active TINYINT(1) NOT NULL DEFAULT 1,
@@ -42,6 +52,7 @@ CREATE TABLE IF NOT EXISTS creators (
   notes TEXT NULL,
   terms_accepted_at DATETIME NULL,
   terms_ip VARCHAR(64) NULL,
+  accepted_terms_body MEDIUMTEXT NULL,
   created_at DATETIME NOT NULL,
   updated_at DATETIME NOT NULL,
   onboarded_at DATETIME NULL,

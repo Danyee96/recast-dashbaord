@@ -9,6 +9,14 @@ CREATE TABLE IF NOT EXISTS users (
   last_login_at TEXT NULL
 );
 
+CREATE TABLE IF NOT EXISTS terms_templates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS forms (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
@@ -16,6 +24,8 @@ CREATE TABLE IF NOT EXISTS forms (
   audience TEXT NULL,
   welcome_title TEXT NULL,
   intro TEXT NULL,
+  terms_body TEXT NULL,
+  terms_template_id INTEGER NULL,
   questions TEXT NOT NULL,
   is_default INTEGER NOT NULL DEFAULT 0,
   active INTEGER NOT NULL DEFAULT 1,
@@ -42,6 +52,7 @@ CREATE TABLE IF NOT EXISTS creators (
   notes TEXT NULL,
   terms_accepted_at TEXT NULL,
   terms_ip TEXT NULL,
+  accepted_terms_body TEXT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   onboarded_at TEXT NULL

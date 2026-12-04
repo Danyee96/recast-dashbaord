@@ -10,6 +10,7 @@ function admin_header(string $title, string $active = ''): void
         ['invites',   'admin/invites.php',  'link',  'Invite links', ['owner', 'manager']],
         ['contracts', 'admin/contracts.php', 'pen',  'Contracts',    ['owner', 'finance']],
         ['forms',     'admin/forms.php',    'file',  'Forms',        ['owner']],
+        ['terms',     'admin/terms.php',    'file',  'Terms & Conditions', ['owner']],
     ];
     $adminNav = [
         ['team',   'admin/users.php',  'shield',   'Team & access', ['owner']],

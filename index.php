@@ -48,6 +48,14 @@ if (!$form) {
     public_message('Almost ready', 'No onboarding form is open yet.');
 }
 $questions = form_questions($form);
+$termsBody = (string)$form['terms_body'];
+if ($form['terms_template_id']) {
+    $templateBody = q_value('SELECT body FROM terms_templates WHERE id = ?', [$form['terms_template_id']]);
+    if ($templateBody !== false) {
+        $termsBody = (string)$templateBody;
+    }
+}
+$termsVersion = hash('sha256', $termsBody);
 
 // ------------------------------------------------------------------ handle submission
 $errors = [];
@@ -98,6 +106,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($_POST['terms'])) {
         $errors['terms'] = 'Please accept the Terms & Conditions to continue.';
+    } elseif (($termsBody !== '' || isset($_POST['terms_version']))
+        && !hash_equals($termsVersion, (string)($_POST['terms_version'] ?? ''))) {
+        $errors['terms'] = 'The Terms & Conditions changed. Please read and accept the current terms.';
     }
 
     // ---- uploads (validated now, saved only when everything else is fine)
@@ -183,16 +194,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($invite) {
             q('UPDATE creators SET form_id=?, full_name=?, email=?, discord=?, vertical=?, country=?, followers=?, data=?, files=?,
-               status=\'onboarded\', terms_accepted_at=?, terms_ip=?, updated_at=?, onboarded_at=? WHERE id=?',
+               status=\'onboarded\', terms_accepted_at=?, terms_ip=?, accepted_terms_body=?, updated_at=?, onboarded_at=? WHERE id=?',
               [$form['id'], $cols['full_name'], $cols['email'], $cols['discord'], $cols['vertical'], $cols['country'], $cols['followers'],
-               $json, $files, $now, client_ip(), $now, $now, $invite['id']]);
+               $json, $files, $now, client_ip(), $termsBody === '' ? null : $termsBody, $now, $now, $invite['id']]);
             $id = (int)$invite['id'];
         } else {
             q('INSERT INTO creators (form_id, full_name, email, discord, vertical, country, followers, data, files, status,
-               terms_accepted_at, terms_ip, created_at, updated_at, onboarded_at)
-               VALUES (?,?,?,?,?,?,?,?,?,\'onboarded\',?,?,?,?,?)',
+               terms_accepted_at, terms_ip, accepted_terms_body, created_at, updated_at, onboarded_at)
+               VALUES (?,?,?,?,?,?,?,?,?,\'onboarded\',?,?,?,?,?,?)',
               [$form['id'], $cols['full_name'], $cols['email'], $cols['discord'], $cols['vertical'], $cols['country'], $cols['followers'],
-               $json, $files, $now, client_ip(), $now, $now, $now]);
+               $json, $files, $now, client_ip(), $termsBody === '' ? null : $termsBody, $now, $now, $now]);
             $id = (int)db()->lastInsertId();
         }
 
@@ -332,10 +343,19 @@ public_head(($form['name'] ?? 'Onboarding') . ' · ' . cfg('site_name'), 'tf-bod
         </div>
       </div>
       <div class="tf-answer">
-        <label class="tf-terms<?= !empty($_POST['terms']) ? ' is-checked' : '' ?>">
-          <input type="checkbox" name="terms" value="1"<?= !empty($_POST['terms']) ? ' checked' : '' ?>>
+        <?php if ($termsBody !== ''): ?>
+          <div class="tf-terms-document terms-text" tabindex="0" role="region" aria-label="Terms &amp; Conditions"><?= e($termsBody) ?></div>
+        <?php endif; ?>
+        <input type="hidden" name="terms_version" value="<?= e($termsVersion) ?>">
+        <?php $termsChecked = !empty($_POST['terms']) && !isset($errors['terms']); ?>
+        <label class="tf-terms<?= $termsChecked ? ' is-checked' : '' ?>">
+          <input type="checkbox" name="terms" value="1"<?= $termsChecked ? ' checked' : '' ?>>
           <span class="tf-box"><?= icon('check') ?></span>
-          <p>I agree to the <a href="<?= e(base_url('terms.php')) ?>" target="_blank" rel="noopener">Recast Terms &amp; Conditions</a>, including the confidentiality (NDA) clause, and confirm the details I've given are accurate.</p>
+          <?php if ($termsBody !== ''): ?>
+            <p>I agree to the Terms &amp; Conditions above and confirm the details I've given are accurate.</p>
+          <?php else: ?>
+            <p>I agree to the <a href="<?= e(base_url('terms.php')) ?>" target="_blank" rel="noopener">Recast Terms &amp; Conditions</a>, including the confidentiality (NDA) clause, and confirm the details I've given are accurate.</p>
+          <?php endif; ?>
         </label>
       </div>
       <div class="tf-error<?= isset($errors['terms']) ? ' show' : '' ?>" role="alert"><?= icon('alert') ?> <span><?= e($errors['terms'] ?? '') ?></span></div>

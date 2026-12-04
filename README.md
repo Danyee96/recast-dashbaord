@@ -116,7 +116,10 @@ OnlyFans / Telegram talent.
   Vertical / Followers, so it shows in the creators list and filters.
 - Reorder with the up/down arrows, duplicate or delete a question, then **Save form**.
 - **Preview** opens the form exactly as creators see it. Nothing is saved in preview.
-- The Terms & Conditions step is always added at the end of every form.
+- In **Admin → Terms & Conditions**, create a reusable template. In each form editor,
+  choose it under **Terms & Conditions** to show it on the final step. Forms without a
+  template use their existing text or the portal terms page. Template edits apply to
+  future submissions. Owners and Finance can see the exact accepted text on the creator profile.
 
 **Which form does a creator get?**
 | Link | Form |

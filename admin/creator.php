@@ -204,6 +204,12 @@ admin_header($c['full_name'] ?: 'Creator', 'creators');
           <?php if ($c['terms_ip']): ?><div><span>Accepted from IP</span><strong><?= e($c['terms_ip']) ?></strong></div><?php endif; ?>
         <?php endif; ?>
       </div>
+      <?php if (is_role('owner', 'finance') && $c['accepted_terms_body'] !== null): ?>
+        <details class="accepted-terms">
+          <summary>View accepted terms</summary>
+          <div class="terms-text"><?= e($c['accepted_terms_body']) ?></div>
+        </details>
+      <?php endif; ?>
     </section>
 
     <?php if ($canDelete): ?>

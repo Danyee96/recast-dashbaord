@@ -212,6 +212,7 @@ select.input option { background: #111; color: #fff; }
    ONBOARDING (Typeform style)
    ========================================================================== */
 .tf-body { overflow: hidden; }
+.tf-body:has(.tf-step.is-active .tf-terms-document) { overflow-y: auto; }
 .tf-top {
   position: fixed; top: 0; left: 0; right: 0; z-index: 10;
   display: flex; align-items: center; justify-content: space-between;
@@ -242,6 +243,25 @@ select.input option { background: #111; color: #fff; }
 .tf-label .req { color: var(--blue); }
 .tf-help { color: var(--ink-2); margin: 10px 0 0; font-size: 15px; }
 .tf-answer { margin-top: 30px; }
+.terms-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.tf-terms-document {
+  max-height: min(24vh, 240px); overflow: auto; margin-bottom: 12px; padding: 12px 14px;
+  border: 1px solid var(--stroke); border-radius: var(--r-sm); color: var(--ink-2); font-size: 14px;
+}
+.terms-help { margin: 0; font-size: 13px; }
+.terms-help a { text-decoration: underline; }
+.existing-terms summary { cursor: pointer; color: var(--ink-2); font-size: 13px; }
+.existing-terms .field { margin: 10px 0 0; }
+.terms-library { list-style: none; padding: 0; margin: 0; }
+.terms-library a {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  padding: 11px 12px; border-radius: var(--r-sm); overflow-wrap: anywhere;
+}
+.terms-library a:hover, .terms-library [aria-current="page"] { background: var(--blue-soft); }
+.terms-library span { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.accepted-terms { margin-top: 16px; font-size: 13px; }
+.accepted-terms summary { cursor: pointer; color: var(--ink-2); }
+.accepted-terms .terms-text { margin-top: 8px; }
 
 .tf-input {
   width: 100%; background: transparent; border: 0; border-bottom: 2px solid rgba(255, 255, 255, .16);

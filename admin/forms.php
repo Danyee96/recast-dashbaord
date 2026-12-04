@@ -27,8 +27,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($form && $action === 'duplicate') {
         $name = mb_substr($form['name'] . ' (copy)', 0, 120);
-        q('INSERT INTO forms (name, slug, audience, welcome_title, intro, questions, is_default, active, created_at, updated_at) VALUES (?,?,?,?,?,?,0,0,?,?)',
-          [$name, unique_form_slug($name), $form['audience'], $form['welcome_title'], $form['intro'], $form['questions'], now(), now()]);
+        q('INSERT INTO forms (name, slug, audience, welcome_title, intro, terms_body, terms_template_id, questions, is_default, active, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,0,0,?,?)',
+          [$name, unique_form_slug($name), $form['audience'], $form['welcome_title'], $form['intro'], $form['terms_body'], $form['terms_template_id'], $form['questions'], now(), now()]);
         flash('success', 'Copy created. It is switched off until you are ready.');
         redirect('admin/form-edit.php?id=' . db()->lastInsertId());
     }

@@ -10,6 +10,7 @@ if (!$form) {
     redirect('admin/forms.php');
 }
 
+$templates = q('SELECT id, name FROM terms_templates ORDER BY name, id')->fetchAll();
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
@@ -17,6 +18,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $audience  = trim(mb_substr((string)($_POST['audience'] ?? ''), 0, 160));
     $welcome   = trim(mb_substr((string)($_POST['welcome_title'] ?? ''), 0, 160));
     $intro     = trim(mb_substr((string)($_POST['intro'] ?? ''), 0, 600));
+    $termsBody = trim(str_replace(["\r\n", "\r"], "\n", (string)($_POST['terms_body'] ?? '')));
+    $termsTemplateId = (int)($_POST['terms_template_id'] ?? 0);
     $slugIn    = trim((string)($_POST['slug'] ?? ''));
     $active    = !empty($_POST['active']) || $form['is_default'] ? 1 : 0;
     $raw       = json_decode((string)($_POST['questions_json'] ?? ''), true);
@@ -26,10 +29,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Please give the form a name.';
     } elseif (!$questions) {
         $error = 'Add at least one question (each needs a question text; choice questions need 2+ options).';
+    } elseif (mb_strlen($termsBody) > 50000) {
+        $error = 'Terms & Conditions must be 50,000 characters or fewer.';
+    } elseif ($termsTemplateId && !q_value('SELECT id FROM terms_templates WHERE id = ?', [$termsTemplateId])) {
+        $error = 'Choose an existing terms template.';
     } else {
         $slug = unique_form_slug($slugIn !== '' ? $slugIn : $name, (int)$form['id']);
-        q('UPDATE forms SET name=?, slug=?, audience=?, welcome_title=?, intro=?, questions=?, active=?, updated_at=? WHERE id=?',
-          [$name, $slug, $audience ?: null, $welcome ?: null, $intro ?: null,
+        q('UPDATE forms SET name=?, slug=?, audience=?, welcome_title=?, intro=?, terms_body=?, terms_template_id=?, questions=?, active=?, updated_at=? WHERE id=?',
+          [$name, $slug, $audience ?: null, $welcome ?: null, $intro ?: null, $termsBody === '' ? null : $termsBody, $termsTemplateId ?: null,
            json_encode($questions, JSON_UNESCAPED_UNICODE), $active, now(), $form['id']]);
         $dropped = (is_array($raw) ? count($raw) : 0) - count($questions);
         $note = $dropped > 0 ? " $dropped empty question" . ($dropped > 1 ? 's were' : ' was') . ' skipped.' : '';
@@ -38,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     // keep what they typed
     $form = array_merge($form, ['name' => $name, 'audience' => $audience, 'welcome_title' => $welcome,
-                                'intro' => $intro, 'slug' => $slugIn, 'active' => $active,
+                                'intro' => $intro, 'terms_body' => $termsBody, 'terms_template_id' => $termsTemplateId, 'slug' => $slugIn, 'active' => $active,
                                 'questions' => json_encode(is_array($raw) ? $raw : [], JSON_UNESCAPED_UNICODE)]);
 }
 
@@ -88,7 +95,27 @@ admin_header('Edit form · ' . $form['name'], 'forms');
           </div>
         </div>
       </div>
-      <p class="muted" style="font-size:13px;margin:12px 4px 0">The Terms &amp; Conditions step is always added at the end of every form automatically.</p>
+      <div class="card glass">
+        <h2 class="card-title">Terms &amp; Conditions</h2>
+        <label class="field">
+          <span>Terms template</span>
+          <select class="input" name="terms_template_id" aria-describedby="termsHelp">
+            <option value=""><?= $form['terms_body'] ? 'Use this form’s existing terms' : 'Use the portal terms page' ?></option>
+            <?php foreach ($templates as $template): ?>
+              <option value="<?= (int)$template['id'] ?>"<?= (int)$form['terms_template_id'] === (int)$template['id'] ? ' selected' : '' ?>><?= e($template['name']) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </label>
+        <?php if ($form['terms_body'] !== null && $form['terms_body'] !== ''): ?>
+          <details class="field existing-terms">
+            <summary>Existing form terms</summary>
+            <label class="field"><span>Terms used when no template is selected</span>
+              <textarea class="input" name="terms_body" rows="5"><?= e($form['terms_body']) ?></textarea>
+            </label>
+          </details>
+        <?php endif; ?>
+        <p class="muted terms-help" id="termsHelp">The selected template appears on the final step. <a href="<?= e(base_url('admin/terms.php')) ?>">Manage terms templates</a>.</p>
+      </div>
     </section>
 
     <aside>
