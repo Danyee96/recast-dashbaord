@@ -64,7 +64,7 @@ admin_header('Settings', 'settings');
         <input class="input" name="<?= e($platform) ?>" value="<?= e(str_replace('~', '/', $settings[$platform])) ?>" maxlength="160">
       </label>
     <?php endforeach; ?>
-    <label class="check-row"><input type="checkbox" name="enabled" value="1"<?= $settings['enabled'] ? ' checked' : '' ?>><span>Enable public follower-count sync <small class="muted">(Apify usage charges may apply)</small></span></label>
+    <label class="check-row"><input type="checkbox" name="enabled" value="1"<?= ($settings['enabled'] || $settings['token'] === '') ? ' checked' : '' ?>><span>Enable public follower-count sync <small class="muted">(Apify usage charges may apply)</small></span></label>
     <?php if ($settings['token'] !== ''): ?>
       <label class="check-row"><input type="checkbox" name="remove_token" value="1"><span>Remove the saved key</span></label>
     <?php endif; ?>
