@@ -197,6 +197,8 @@ select.input option { background: #111; color: #fff; }
   background: rgba(43, 124, 238, .22);
 }
 .select-options [aria-selected="true"] { color: #a9ccff; }
+.select-options [role="option"] small { display: block; color: var(--muted); }
+.select-empty { padding: 9px 11px; color: var(--muted); }
 .select-options [aria-disabled="true"] { opacity: .45; cursor: default; }
 
 /* ---------- alerts ---------- */

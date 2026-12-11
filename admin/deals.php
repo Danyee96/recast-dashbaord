@@ -12,7 +12,7 @@ if ($id && !$deal) {
     flash('error', 'Deal not found.');
     redirect('admin/deals.php');
 }
-$creators = q("SELECT id, full_name FROM creators WHERE status = 'onboarded' ORDER BY full_name, id")->fetchAll();
+$creators = q("SELECT id, full_name, email, discord FROM creators WHERE status = 'onboarded' ORDER BY full_name, id")->fetchAll();
 $values = $deal ?? ['creator_id' => (int)($_GET['creator_id'] ?? 0), 'status' => 'Proposed', 'invoice_status' => 'Not invoiced'];
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -111,9 +111,11 @@ admin_header('Deals & invoicing', 'deals');
   <form method="post">
     <?= csrf_field() ?>
     <div class="metric-grid">
-      <label class="field"><span>Creator</span><select class="input" name="creator_id" required>
+      <label class="field"><span>Creator</span><select class="input" name="creator_id" data-searchable required>
         <option value="">Choose creator</option>
-        <?php foreach ($creators as $creator): ?><option value="<?= (int)$creator['id'] ?>"<?= (int)($values['creator_id'] ?? 0) === (int)$creator['id'] ? ' selected' : '' ?>><?= e($creator['full_name'] ?: 'Unnamed creator') ?></option><?php endforeach; ?>
+        <?php foreach ($creators as $creator): ?>
+          <option value="<?= (int)$creator['id'] ?>" data-detail="<?= e(implode(' · ', array_filter([$creator['email'], $creator['discord']]))) ?>"<?= (int)($values['creator_id'] ?? 0) === (int)$creator['id'] ? ' selected' : '' ?>><?= e($creator['full_name'] ?: 'Unnamed creator') ?></option>
+        <?php endforeach; ?>
       </select></label>
       <?php foreach (['title' => 'Deal name', 'brand' => 'Brand'] as $field => $label): ?>
         <label class="field"><span><?= e($label) ?></span><input class="input" name="<?= e($field) ?>" maxlength="190" value="<?= e($values[$field] ?? '') ?>" required></label>

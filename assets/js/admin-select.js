@@ -19,6 +19,7 @@
     current.trigger.setAttribute('aria-expanded', 'false');
     current.trigger.removeAttribute('aria-activedescendant');
     menu.hidden = true;
+    current.sync();
     current = null;
   }
 
@@ -50,17 +51,27 @@
     }
   }
 
-  function open(control) {
-    close();
-    current = control;
-    const { select, trigger, label } = control;
-    search = '';
+  function renderOptions(control) {
+    const { select, trigger, searchable } = control;
+    trigger.removeAttribute('aria-activedescendant');
     active = -1;
-    items = Array.from(select.options, (option, index) => {
+    let options = Array.from(select.options, (option, index) => ({ option, index }));
+    if (searchable) {
+      const query = trigger.value.trim().toLowerCase().replace(/^@/, '');
+      options = options.filter(({ option }) => option.value && !option.hidden && !option.matches(':disabled')
+        && (option.label + ' ' + (option.dataset.detail || '')).toLowerCase().includes(query)).slice(0, 5);
+    }
+    items = options.map(({ option, index }, row) => {
       const item = document.createElement('div');
       item.id = 'adminSelectOption' + index;
-      item.dataset.index = index;
+      item.dataset.index = row;
+      item.dataset.optionIndex = index;
       item.textContent = option.label;
+      if (searchable && option.dataset.detail) {
+        const detail = document.createElement('small');
+        detail.textContent = option.dataset.detail;
+        item.append(detail);
+      }
       item.hidden = option.hidden;
       item.setAttribute('role', 'option');
       item.setAttribute('aria-selected', String(option.selected));
@@ -68,11 +79,28 @@
       return item;
     });
     menu.replaceChildren(...items);
+    if (searchable && !items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'select-empty';
+      empty.setAttribute('role', 'status');
+      empty.textContent = 'No creators found';
+      menu.append(empty);
+    }
+    position();
+    if (current && searchable && trigger.value.trim() && items.length) highlight(0);
+  }
+
+  function open(control) {
+    close();
+    current = control;
+    const { trigger, select, label, searchable } = control;
+    search = '';
+    if (searchable) trigger.value = '';
     menu.setAttribute('aria-label', label);
     menu.hidden = false;
     trigger.setAttribute('aria-expanded', 'true');
-    position();
-    if (current) highlight(select.selectedIndex);
+    renderOptions(control);
+    if (current && !searchable) highlight(select.selectedIndex);
   }
 
   function available(item) {
@@ -81,6 +109,7 @@
 
   function choose(index) {
     if (!current || !available(items[index])) return;
+    index = Number(items[index].dataset.optionIndex);
     const { select, sync } = current;
     const question = select.closest('.qb-card');
     close();
@@ -109,8 +138,14 @@
       || 'Options';
     const wrapper = document.createElement('span');
     wrapper.className = 'select-picker';
-    const trigger = document.createElement('button');
-    trigger.type = 'button';
+    const searchable = select.hasAttribute('data-searchable');
+    const trigger = document.createElement(searchable ? 'input' : 'button');
+    trigger.type = searchable ? 'text' : 'button';
+    if (searchable) {
+      trigger.autocomplete = 'off';
+      trigger.placeholder = 'Search creators…';
+      trigger.setAttribute('aria-autocomplete', 'list');
+    }
     trigger.className = 'input select-trigger';
     if (select.style.fontSize) trigger.style.fontSize = select.style.fontSize;
     trigger.setAttribute('role', 'combobox');
@@ -123,12 +158,13 @@
 
     function sync() {
       const value = select.selectedOptions[0]?.label || '';
-      trigger.textContent = value;
+      if (searchable) trigger.value = select.value ? value : '';
+      else trigger.textContent = value;
       trigger.disabled = select.matches(':disabled');
       trigger.setAttribute('aria-label', label + (value ? ': ' + value : ''));
     }
 
-    const control = { select, trigger, label, sync };
+    const control = { select, trigger, label, sync, searchable };
     controls.set(select, control);
     sync();
     select.addEventListener('change', sync);
@@ -136,15 +172,28 @@
     trigger.addEventListener('blur', () => {
       if (current === control) close();
     });
-    trigger.addEventListener('click', () => {
+    if (searchable) {
+      trigger.addEventListener('focus', () => open(control));
+      trigger.addEventListener('click', () => {
+        if (current !== control) open(control);
+      });
+      trigger.addEventListener('input', () => {
+        const value = trigger.value;
+        if (current !== control) {
+          open(control);
+          trigger.value = value;
+        }
+        renderOptions(control);
+      });
+    } else trigger.addEventListener('click', () => {
       trigger.focus();
       if (current === control) close();
       else open(control);
     });
     trigger.addEventListener('keydown', (event) => {
       const { key } = event;
-      const navigation = ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key);
-      const typing = key.length === 1 && key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey;
+      const navigation = ['ArrowDown', 'ArrowUp'].includes(key) || (!searchable && ['Home', 'End'].includes(key));
+      const typing = !searchable && key.length === 1 && key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey;
       if (current !== control && (navigation || typing)) {
         open(control);
         if (!typing && key.startsWith('Arrow')) {
@@ -154,7 +203,7 @@
       }
       if (current !== control) return;
       if (key === 'Escape') close();
-      else if (key === 'Enter' || key === ' ') choose(active);
+      else if (key === 'Enter' || (!searchable && key === ' ')) choose(active);
       else if (navigation) {
         const backwards = key === 'ArrowUp' || key === 'End';
         const step = backwards ? -1 : 1;
