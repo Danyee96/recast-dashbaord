@@ -191,7 +191,8 @@ Fonts are **Unbounded** (headings) and **Inter** (text), the same as recast.gg.
 - **Settings → Apify integration** stores the API key in private server storage. Paste the key,
   save, and use **Test saved key**. Enable public follower-count sync to permit paid Actor runs.
   Override an Actor only if it accepts the same input and returns a compatible profile record.
-  Add a Hostinger cron job every 15 minutes to run `php /path/to/public_html/includes/sync-social.php`.
+  The production GitHub Actions workflow calls the restricted Hostinger worker every 15 minutes.
+  For other installations, schedule `php /path/to/public_html/includes/sync-social.php` every 15 minutes.
   The worker polls in-progress runs, processes up to five profiles per run, and refreshes
   successful follower counts weekly. Instagram and X are the initial supported platforms.
 - **Creators → Shortlist filters** filters on collected creator details, public followers, and

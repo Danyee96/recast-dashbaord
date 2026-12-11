@@ -1,0 +1,37 @@
+name: Sync Recast public social metrics
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: recast-production-apify-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      WORKER_HOST: ${{ secrets.RECAST_WORKER_HOST }}
+      WORKER_USER: ${{ secrets.RECAST_WORKER_USER }}
+      WORKER_KEY: ${{ secrets.RECAST_WORKER_SSH_KEY }}
+      WORKER_KNOWN_HOSTS: ${{ secrets.RECAST_WORKER_KNOWN_HOSTS }}
+    steps:
+      - name: Run the restricted Hostinger worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          umask 077
+          printf '%s\n' "$WORKER_KEY" > "$work/key"
+          printf '%s\n' "$WORKER_KNOWN_HOSTS" > "$work/known_hosts"
+          ssh -nT -i "$work/key" -p 65002 \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$work/known_hosts" -o ConnectTimeout=15 \
+            -o ServerAliveInterval=20 -o ServerAliveCountMax=3 \
+            "$WORKER_USER@$WORKER_HOST" recast-apify-sync

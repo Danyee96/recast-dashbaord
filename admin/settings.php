@@ -52,7 +52,7 @@ admin_header('Settings', 'settings');
 <div class="page-head"><h1>Settings</h1></div>
 <section class="card glass settings-card">
   <h2 class="card-title">Apify integration <span class="badge plain"><?= $settings['token'] !== '' ? 'Key saved' : 'Not configured' ?></span></h2>
-  <p class="muted">The scheduled sync imports public Instagram and X follower counts. Run <code>php includes/sync-social.php</code> with your hosting cron job.</p>
+  <p class="muted">The scheduled sync imports public Instagram and X follower counts after you enable it.</p>
   <?php if ($error): ?><div class="alert alert-error" role="alert"><?= e($error) ?></div><?php endif; ?>
   <form method="post">
     <?= csrf_field() ?>
