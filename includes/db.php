@@ -77,17 +77,24 @@ function tables_exist(): bool
         ensure_column('forms', 'terms_body', $type);
         ensure_column('forms', 'terms_template_id', db_driver() === 'sqlite' ? 'INTEGER' : 'INT UNSIGNED');
         ensure_column('creators', 'accepted_terms_body', $type);
+        $enabledType = db_driver() === 'sqlite' ? 'INTEGER' : 'TINYINT(1)';
+        if (ensure_column('forms', 'expanded_intake', "$enabledType NOT NULL DEFAULT 0", false)) {
+            q('UPDATE forms SET expanded_intake = 1 WHERE is_default = 1');
+        }
+        $shortText = db_driver() === 'sqlite' ? 'TEXT' : 'VARCHAR(30)';
+        ensure_column('creators', 'creator_gender', $shortText);
+        ensure_column('creators', 'creator_type', $shortText);
     }
     return $ok;
 }
 
 /** The table, column, and type come from schema definitions in this file. */
-function ensure_column(string $table, string $column, string $type): void
+function ensure_column(string $table, string $column, string $type, bool $nullable = true): bool
 {
     $probe = "SELECT $column FROM $table WHERE 1 = 0";
     try {
         db()->query($probe);
-        return;
+        return false;
     } catch (PDOException $e) {
         $missing = db_driver() === 'sqlite'
             ? str_contains($e->getMessage(), 'no such column:')
@@ -97,7 +104,8 @@ function ensure_column(string $table, string $column, string $type): void
         }
     }
     try {
-        db()->exec("ALTER TABLE $table ADD COLUMN $column $type NULL");
+        db()->exec("ALTER TABLE $table ADD COLUMN $column $type" . ($nullable ? ' NULL' : ''));
+        return true;
     } catch (PDOException $e) {
         // Another request may have added the column between the probe and the ALTER.
         try {
@@ -105,6 +113,7 @@ function ensure_column(string $table, string $column, string $type): void
         } catch (PDOException) {
             throw $e;
         }
+        return false;
     }
 }
 
@@ -161,7 +170,8 @@ function upgrade_schema(): void
             $addedFormColumn = true;
         }
     }
-    if (!$addedFormColumn && table_exists('forms') && table_exists('contracts') && table_exists('terms_templates')) {
+    if (!$addedFormColumn && table_exists('forms') && table_exists('contracts') && table_exists('terms_templates')
+        && table_exists('creator_social_profiles') && table_exists('creator_insights') && table_exists('deals')) {
         return;
     }
     // The SQLite schema indexes form_id, so add the legacy column before applying it.

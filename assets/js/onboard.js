@@ -8,11 +8,16 @@
   var count = document.getElementById('tfCount');
   var prevBtn = document.getElementById('tfPrev');
   var nextBtn = document.getElementById('tfNext');
-  var questionCount = steps.length - 1; // excluding welcome
   var current = 0;
   var busy = false;
 
+  function eligible(step) {
+    return !step.hasAttribute('data-gambling')
+      || form.querySelector('[name="a[deal_interest]"]:checked')?.value === 'Gambling deals in particular';
+  }
+
   function show(index, back) {
+    while (steps[index] && !eligible(steps[index])) index += back ? -1 : 1;
     if (index < 0 || index >= steps.length) return;
     steps[current].classList.remove('is-active', 'is-back');
     current = index;
@@ -20,8 +25,13 @@
     step.classList.add('is-active');
     step.classList.toggle('is-back', !!back);
 
-    bar.style.width = (current / questionCount * 100) + '%';
-    count.textContent = current === 0 ? '' : current + ' / ' + questionCount;
+    var visibleSteps = steps.filter(eligible);
+    var questionCount = visibleSteps.length - 1;
+    var progress = visibleSteps.indexOf(step);
+    bar.style.width = (progress / questionCount * 100) + '%';
+    count.textContent = current === 0 ? '' : progress + ' / ' + questionCount;
+    var stepNumber = step.querySelector('.tf-num')?.firstChild;
+    if (stepNumber) stepNumber.nodeValue = progress + ' ';
     prevBtn.disabled = current === 0;
     nextBtn.disabled = current === steps.length - 1;
 
@@ -41,7 +51,7 @@
   function validate(step) {
     var type = step.dataset.type;
     var required = step.dataset.required === '1';
-    if (type === 'welcome') return true;
+    if (type === 'welcome' || !eligible(step)) return true;
 
     var ok = true, msg = '';
     if (type === 'text' || type === 'email' || type === 'textarea') {
@@ -50,6 +60,13 @@
       else if (type === 'email' && v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { ok = false; msg = "That email doesn't look right."; }
     } else if (type === 'choice' || type === 'multi') {
       if (required && !step.querySelector('input:checked')) { ok = false; msg = type === 'multi' ? 'Please pick at least one.' : 'Please pick an option.'; }
+    } else if (type === 'social') {
+      var profiles = Array.from(step.querySelectorAll('[data-profile-row]')).map(function (row) {
+        return [row.querySelector('select').value, row.querySelector('input').value.trim()];
+      }).filter(function (pair) { return pair[0] || pair[1]; });
+      if (!profiles.length || profiles.some(function (pair) { return !pair[0] || !/^@?[\p{L}\p{N}][\p{L}\p{N}_.-]{0,99}$/u.test(pair[1]); })) {
+        ok = false; msg = 'Choose a platform and enter your handle for each profile.';
+      }
     } else if (type === 'terms') {
       if (!step.querySelector('input[name="terms"]').checked) { ok = false; msg = 'Please accept the Terms & Conditions to continue.'; }
     } else if (type === 'file') {
@@ -142,6 +159,36 @@
     });
   });
 
+  form.querySelectorAll('[data-profiles]').forEach(function (area) {
+    var rows = area.querySelector('[data-profile-rows]');
+    var add = area.querySelector('[data-add-profile]');
+    var nextIndex = rows.children.length;
+    function sync() {
+      add.disabled = rows.children.length >= 12;
+      rows.querySelectorAll('[data-remove-profile]').forEach(function (button) {
+        button.disabled = rows.children.length < 2;
+      });
+    }
+    add.addEventListener('click', function () {
+      var row = area.querySelector('template').content.cloneNode(true);
+      row.querySelectorAll('[name]').forEach(function (input) {
+        input.name = input.name.replace('INDEX', String(nextIndex));
+      });
+      rows.append(row);
+      nextIndex++;
+      sync();
+      rows.lastElementChild.querySelector('select').focus();
+    });
+    rows.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-remove-profile]');
+      if (!button) return;
+      button.closest('[data-profile-row]').remove();
+      sync();
+      add.focus();
+    });
+    sync();
+  });
+
   // ---- keyboard
   document.addEventListener('keydown', function (e) {
     var step = steps[current];
@@ -150,7 +197,7 @@
 
     if (e.key === 'Enter') {
       if (tag === 'textarea' && !(e.ctrlKey || e.metaKey)) return; // newline
-      if (tag === 'a') return;
+      if (tag === 'a' || tag === 'button' || tag === 'select') return;
       e.preventDefault();
       if (type === 'terms') { if (validate(step)) form.requestSubmit ? form.requestSubmit() : form.submit(); return; }
       next();

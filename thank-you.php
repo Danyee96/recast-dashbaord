@@ -12,7 +12,7 @@ public_head("You're in · " . cfg('site_name'), 'tf-body');
     <div class="check"><?= icon('check') ?></div>
     <h1>You're in<?= $name ? ', ' . e($name) : '' ?>.</h1>
     <p>Thanks for onboarding with <?= e(cfg('site_name')) ?>. Your details are with the team — we'll be in touch on Discord with opportunities that fit you.</p>
-    <a class="btn btn-primary btn-lg" href="<?= e((string)cfg('discord_url')) ?>">Back to Discord <?= icon('arrow-right') ?></a>
+    <a class="btn btn-primary btn-lg" href="<?= e(discord_return_url()) ?>">Back to Discord <?= icon('arrow-right') ?></a>
   </div>
 </main>
 </body>

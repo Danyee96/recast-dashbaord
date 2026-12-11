@@ -360,5 +360,52 @@ function creator_filters(array $get): array
     if ($f['manager'] === 'none') { $where[] = 'c.manager_id IS NULL'; }
     elseif (ctype_digit($f['manager'])) { $where[] = 'c.manager_id = ?'; $params[] = (int)$f['manager']; }
     if (ctype_digit($f['form'])) { $where[] = 'c.form_id = ?'; $params[] = (int)$f['form']; }
+    if (can_see_group('audience')) {
+        foreach (['country' => 'country', 'creator_gender' => 'creator_gender', 'creator_type' => 'creator_type'] as $key => $column) {
+            $f[$key] = trim((string)($get[$key] ?? ''));
+            if ($f[$key] !== '') {
+                if ($key === 'country') {
+                    $countries = country_filter_values($f[$key]);
+                    $where[] = 'LOWER(TRIM(c.country)) IN (' . implode(',', array_fill(0, count($countries), '?')) . ')';
+                    array_push($params, ...$countries);
+                    continue;
+                }
+                $where[] = $key === 'creator_type' && $f[$key] !== 'Both'
+                    ? "LOWER(c.$column) IN (?, 'both')" : "LOWER(c.$column) = ?";
+                $params[] = mb_strtolower($f[$key]);
+            }
+        }
+        if (($f['audience_country'] = trim((string)($get['audience_country'] ?? ''))) !== '') {
+            $countries = country_filter_values($f['audience_country']);
+            $where[] = 'EXISTS (SELECT 1 FROM creator_insights i WHERE i.creator_id = c.id AND LOWER(TRIM(i.audience_country)) IN ('
+                . implode(',', array_fill(0, count($countries), '?')) . '))';
+            array_push($params, ...$countries);
+        }
+        foreach (['male_percent', 'avg_ccv', 'instagram', 'x'] as $metric) {
+            $key = 'min_' . $metric;
+            $value = (string)($get[$key] ?? '');
+            $f[$key] = ctype_digit($value) && (int)$value <= ($metric === 'male_percent' ? 100 : 2147483647) ? $value : '';
+            if ($f[$key] === '') continue;
+            if (in_array($metric, ['instagram', 'x'], true)) {
+                $where[] = 'EXISTS (SELECT 1 FROM creator_social_profiles p WHERE p.creator_id = c.id AND p.platform = ? AND p.followers >= ?)';
+                $params[] = $metric;
+            } else {
+                $where[] = "EXISTS (SELECT 1 FROM creator_insights i WHERE i.creator_id = c.id AND i.$metric >= ?)";
+            }
+            $params[] = (int)$f[$key];
+        }
+    }
     return [$f, implode(' AND ', $where), $params];
+}
+
+function upload_ini_bytes(string $key): int
+{
+    $value = trim((string)ini_get($key));
+    $scale = match (strtoupper(substr($value, -1))) {
+        'K' => 1024,
+        'M' => 1048576,
+        'G' => 1073741824,
+        default => 1,
+    };
+    return (int)$value * $scale;
 }

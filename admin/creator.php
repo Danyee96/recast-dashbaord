@@ -24,6 +24,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $action = $_POST['action'] ?? '';
 
+    if (can_see_group('audience') && in_array($action, ['add_social_profile', 'save_insights'], true)) {
+        try {
+            if ($action === 'save_insights') {
+                save_creator_insights($id, $_POST);
+                flash('success', 'Audience insights saved.');
+            } else {
+                $platform = (string)($_POST['platform'] ?? '');
+                $handle = social_handle((string)($_POST['handle'] ?? ''));
+                if (!isset(SOCIAL_PLATFORMS[$platform]) || $handle === null) {
+                    throw new RuntimeException('Choose a platform and enter a valid handle.');
+                }
+                if (q_value('SELECT id FROM creator_social_profiles WHERE creator_id = ? AND platform = ? AND LOWER(handle) = ?', [$id, $platform, mb_strtolower($handle)])) {
+                    throw new RuntimeException('This social profile is already linked.');
+                }
+                q('INSERT INTO creator_social_profiles (creator_id, platform, handle) VALUES (?,?,?)', [$id, $platform, $handle]);
+                flash('success', 'Social profile added.');
+            }
+        } catch (RuntimeException $e) {
+            if ($e instanceof PDOException) throw $e;
+            flash('error', $e->getMessage());
+        }
+        redirect('admin/creator.php?id=' . $id);
+    }
+
     if ($action === 'save') {
         $set = [];
         $p = [];
@@ -34,6 +58,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($canNotes) {
             $set[] = 'notes = ?';
             $p[] = mb_substr(trim((string)($_POST['notes'] ?? '')), 0, 5000) ?: null;
+        }
+        if (can_see_group('audience')) {
+            foreach (['creator_gender' => CREATOR_GENDERS, 'creator_type' => CREATOR_TYPES] as $column => $choices) {
+                if (!isset($_POST[$column])) continue;
+                $value = (string)$_POST[$column];
+                if ($value === '' || in_array($value, $choices, true)) {
+                    $set[] = "$column = ?";
+                    $p[] = $value === '' ? null : $value;
+                }
+            }
         }
         if ($canManager) {
             $mid = (int)($_POST['manager_id'] ?? 0);
@@ -56,6 +90,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'delete' && $canDelete) {
+        if (q_value('SELECT 1 FROM deals WHERE creator_id = ? LIMIT 1', [$id])) {
+            flash('error', 'This creator has deal records and cannot be deleted.');
+            redirect('admin/creator.php?id=' . $id);
+        }
         foreach (creator_files($c) as $file) {
             $path = APP_ROOT . '/' . $file['path'];
             if (is_file($path)) {
@@ -119,7 +157,7 @@ admin_header($c['full_name'] ?: 'Creator', 'creators');
                   <?php if (!$a['files']): ?><span class="muted">None uploaded</span><?php else: ?>
                     <div class="files">
                       <?php foreach ($a['files'] as $file): $url = base_url('admin/file.php?id=' . $c['id'] . '&i=' . $file['index']); ?>
-                        <?php if ($file['mime'] === 'application/pdf'): ?>
+                        <?php if ($file['mime'] === 'application/pdf' || str_starts_with($file['mime'], 'video/')): ?>
                           <a class="file-thumb pdf" href="<?= e($url) ?>" target="_blank" rel="noopener"><span><?= icon('file') ?><br><?= e($file['name']) ?></span></a>
                         <?php else: ?>
                           <a class="file-thumb" href="<?= e($url) ?>" target="_blank" rel="noopener"><img src="<?= e($url) ?>" alt="<?= e($file['name']) ?>" loading="lazy"></a>
@@ -136,6 +174,7 @@ admin_header($c['full_name'] ?: 'Creator', 'creators');
         </dl>
       </section>
     <?php endforeach; ?>
+    <?php if (can_see_group('audience')) require APP_ROOT . '/includes/creator-social-panel.php'; ?>
   </div>
 
   <div>
@@ -162,6 +201,14 @@ admin_header($c['full_name'] ?: 'Creator', 'creators');
         <?php endif; ?>
         <?php if ($canTags): ?>
           <?php admin_tags_field('Tags (comma separated)', 'e.g. UK, High FTD, Kick', (string)$c['tags']); ?>
+        <?php endif; ?>
+        <?php if (can_see_group('audience')): ?>
+          <?php foreach (['creator_gender' => ['Creator gender', CREATOR_GENDERS], 'creator_type' => ['Creator type', CREATOR_TYPES]] as $column => [$label, $choices]): ?>
+            <label class="field"><span><?= e($label) ?></span><select class="input" name="<?= e($column) ?>">
+              <option value="">Unspecified</option>
+              <?php foreach ($choices as $choice): ?><option<?= $c[$column] === $choice ? ' selected' : '' ?>><?= e($choice) ?></option><?php endforeach; ?>
+            </select></label>
+          <?php endforeach; ?>
         <?php endif; ?>
         <?php if ($canNotes): ?>
           <label class="field"><span>Internal notes</span>
@@ -211,6 +258,19 @@ admin_header($c['full_name'] ?: 'Creator', 'creators');
         </details>
       <?php endif; ?>
     </section>
+
+    <?php if ($canContract && $c['status'] === 'onboarded'): ?>
+      <?php $deals = q('SELECT id, title, status FROM deals WHERE creator_id = ? ORDER BY updated_at DESC', [$id])->fetchAll(); ?>
+      <section class="card glass">
+        <h2 class="card-title">Deals <a class="btn btn-sm" href="<?= e(base_url('admin/deals.php?creator_id=' . $id)) ?>#deal-editor">New deal</a></h2>
+        <?php if (!$deals): ?><p class="muted">No deals yet.</p><?php endif; ?>
+        <?php foreach ($deals as $deal): ?>
+          <a class="contract-row" href="<?= e(base_url('admin/deals.php?id=' . $deal['id'])) ?>#deal-editor">
+            <span><?= e($deal['title']) ?></span><span class="badge plain"><?= e($deal['status']) ?></span>
+          </a>
+        <?php endforeach; ?>
+      </section>
+    <?php endif; ?>
 
     <?php if ($canDelete): ?>
     <section class="card glass">

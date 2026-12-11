@@ -104,7 +104,7 @@ public_head(($signed ? 'Signed · ' : 'Sign · ') . $k['title'], 'sign-body');
     <?php if ($signed): ?>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <a class="btn btn-primary" href="<?= e(base_url('sign.php?c=' . $k['token'] . '&copy=1')) ?>" target="_blank" rel="noopener"><?= icon('download') ?> Download a copy</a>
-        <a class="btn" href="<?= e((string)cfg('discord_url')) ?>">Back to Discord</a>
+        <a class="btn" href="<?= e(discord_return_url()) ?>">Back to Discord</a>
       </div>
     <?php else: ?>
       <a class="btn" href="#sign"><?= icon('arrow-down') ?> Go to signature</a>

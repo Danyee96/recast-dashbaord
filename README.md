@@ -180,3 +180,25 @@ Fonts are **Unbounded** (headings) and **Inter** (text), the same as recast.gg.
   members who are allowed to see audience stats.
 - `config.php`, `includes/`, `database/` and `storage/` are blocked from the web by `.htaccess`.
 - Keep `debug => false` on the live site.
+
+
+## Creator analytics, Discord and invoicing
+
+- **Forms → Edit questions → Collect social profiles and deal preferences** enables
+  repeatable platform handles, contact and niche questions, deal preferences, and conditional
+  gambling questions. The default form is enabled on upgrade. Existing submissions and other
+  forms keep their original answers and configuration.
+- **Settings → Apify integration** stores the API key in private server storage. Paste the key,
+  save, and use **Test saved key**. Enable public follower-count sync to permit paid Actor runs.
+  Override an Actor only if it accepts the same input and returns a compatible profile record.
+  Add a Hostinger cron job every 15 minutes to run `php /path/to/public_html/includes/sync-social.php`.
+  The worker polls in-progress runs, processes up to five profiles per run, and refreshes
+  successful follower counts weekly. Instagram and X are the initial supported platforms.
+- **Creators → Shortlist filters** filters on collected creator details, public followers, and
+  manually recorded audience evidence. Update 30- and 90-day account views, audience data,
+  and 30-day average concurrent viewers from a creator export or supplied evidence.
+- **Settings → Discord onboarding** controls the creator return link and provides a link to
+  paste into a Discord welcome channel or Server Guide. Discord-side setup requires server access.
+- **Deals & invoicing** is available to Owners and Finance. Keep deal dates, invoice due dates,
+  invoice status, and approved external agreement links here. External signing links are tracked
+  manually. The built-in Recast signing flow is available under **Contracts**.

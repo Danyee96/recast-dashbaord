@@ -29,7 +29,7 @@ if ($token !== '') {
         public_message('Link not valid', 'This onboarding link is not valid. Please ask the Recast team for a new one.');
     }
     if ($invite['status'] === 'onboarded') {
-        public_message("You're already in", 'This link has already been used. If you need to update your details, message the Recast team on Discord.', 'Back to Discord', (string)cfg('discord_url'));
+        public_message("You're already in", 'This link has already been used. If you need to update your details, message the Recast team on Discord.', 'Back to Discord', discord_return_url());
     }
     $form = $invite['form_id'] ? find_form((int)$invite['form_id']) : null;
     $form = ($form && $form['active']) ? $form : default_form();
@@ -48,6 +48,7 @@ if (!$form) {
     public_message('Almost ready', 'No onboarding form is open yet.');
 }
 $questions = form_questions($form);
+if ($form['expanded_intake']) $questions = expanded_intake_questions($questions);
 $termsBody = (string)$form['terms_body'];
 if ($form['terms_template_id']) {
     $templateBody = q_value('SELECT body FROM terms_templates WHERE id = ?', [$form['terms_template_id']]);
@@ -60,6 +61,9 @@ $termsVersion = hash('sha256', $termsBody);
 // ------------------------------------------------------------------ handle submission
 $errors = [];
 $old    = [];
+$profiles = [];
+$socialRows = [];
+$recordingMb = min(32, max(1, intdiv(upload_ini_bytes('upload_max_filesize'), 1048576)));
 if ($invite) {
     foreach ($questions as $q) {
         if (!empty($q['column']) && !empty($invite[$q['column']])) {
@@ -69,6 +73,11 @@ if ($invite) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $postLimit = upload_ini_bytes('post_max_size');
+    if ($postLimit > 0 && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > $postLimit) {
+        http_response_code(413);
+        public_message('Uploads are too large', 'Go back and choose smaller files before submitting again.');
+    }
     csrf_check();
 
     if (!empty($_POST['website'])) { // spam trap
@@ -77,9 +86,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $answers = [];
     $input   = $_POST['a'] ?? [];
+    $gambling = ($input['deal_interest'] ?? '') === 'Gambling deals in particular';
     foreach ($questions as $q) {
         $key = $q['key'];
+        if (!empty($q['gambling']) && !$gambling) continue;
         if ($q['type'] === 'file') {
+            continue;
+        }
+        if ($q['type'] === 'social') {
+            $rows = is_array($_POST['profiles'] ?? null) ? $_POST['profiles'] : [];
+            if (count($rows) > 12) $errors[$key] = 'Add up to 12 profiles.';
+            foreach (array_slice($rows, 0, 12) as $row) {
+                if (!is_array($row)) continue;
+                $platform = (string)($row['platform'] ?? '');
+                $rawHandle = mb_substr((string)($row['handle'] ?? ''), 0, 110);
+                $socialRows[] = ['platform' => $platform, 'handle' => $rawHandle];
+                if ($platform === '' && trim($rawHandle) === '') continue;
+                $handle = social_handle($rawHandle);
+                if (!isset(SOCIAL_PLATFORMS[$platform]) || $handle === null) {
+                    $errors[$key] = 'Choose a platform and enter your handle for each profile.';
+                    continue;
+                }
+                $profiles[$platform . ':' . mb_strtolower($handle)] = [$platform, $handle];
+            }
+            if (!$profiles && !isset($errors[$key])) $errors[$key] = 'Add at least one social profile.';
             continue;
         }
         $raw = $input[$key] ?? ($q['type'] === 'multi' ? [] : '');
@@ -121,6 +151,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($q['type'] !== 'file') {
             continue;
         }
+        if (!empty($q['gambling']) && !$gambling) continue;
+        $recording = $q['key'] === 'casino_recording' && $form['expanded_intake'];
+        $types = $recording ? ['video/mp4' => 'mp4', 'video/webm' => 'webm', 'video/quicktime' => 'mov'] : $allowed;
+        $fileLimit = $recording ? 1 : $maxFiles;
+        $byteLimit = $recording ? $recordingMb * 1048576 : $maxBytes;
         $f = $_FILES['f_' . $q['key']] ?? null;
         $count = ($f && is_array($f['name'])) ? count($f['name']) : 0;
         $real = 0;
@@ -129,20 +164,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 continue;
             }
             $real++;
-            if ($real > $maxFiles) {
-                $errors[$q['key']] = "You can upload up to $maxFiles files.";
+            if ($real > $fileLimit) {
+                $errors[$q['key']] = "You can upload up to $fileLimit files.";
                 break;
             }
-            if ($f['error'][$i] !== UPLOAD_ERR_OK || $f['size'][$i] > $maxBytes) {
-                $errors[$q['key']] = 'Each file must be under ' . cfg('max_upload_mb', 8) . 'MB.';
+            if ($f['error'][$i] !== UPLOAD_ERR_OK || $f['size'][$i] > $byteLimit) {
+                $errors[$q['key']] = 'Each file must be under ' . intdiv($byteLimit, 1048576) . 'MB.';
                 break;
             }
             $mime = $finfo->file($f['tmp_name'][$i]);
-            if (!isset($allowed[$mime])) {
-                $errors[$q['key']] = 'Only JPG, PNG, WEBP or PDF files please.';
+            if (!isset($types[$mime])) {
+                $errors[$q['key']] = $recording ? 'Upload MP4, WEBM or MOV.' : 'Only JPG, PNG, WEBP or PDF files please.';
                 break;
             }
-            $pending[] = ['key' => $q['key'], 'tmp' => $f['tmp_name'][$i], 'mime' => $mime, 'ext' => $allowed[$mime],
+            $pending[] = ['key' => $q['key'], 'tmp' => $f['tmp_name'][$i], 'mime' => $mime, 'ext' => $types[$mime],
                           'name' => mb_substr(basename((string)$f['name'][$i]), 0, 120), 'size' => (int)$f['size'][$i]];
         }
         if (!empty($q['required']) && $real === 0 && !isset($errors[$q['key']])) {
@@ -172,6 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $data = [];
         $cols = ['full_name' => null, 'email' => null, 'discord' => null, 'vertical' => null, 'country' => null, 'followers' => null];
         foreach ($questions as $q) {
+            if ($q['type'] === 'social' || (!empty($q['gambling']) && !$gambling)) continue;
             $data[$q['key']] = [
                 'label' => $q['label'],
                 'type'  => $q['type'],
@@ -192,19 +228,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $json  = json_encode($data, JSON_UNESCAPED_UNICODE);
         $files = json_encode($saved, JSON_UNESCAPED_UNICODE);
 
-        if ($invite) {
-            q('UPDATE creators SET form_id=?, full_name=?, email=?, discord=?, vertical=?, country=?, followers=?, data=?, files=?,
-               status=\'onboarded\', terms_accepted_at=?, terms_ip=?, accepted_terms_body=?, updated_at=?, onboarded_at=? WHERE id=?',
-              [$form['id'], $cols['full_name'], $cols['email'], $cols['discord'], $cols['vertical'], $cols['country'], $cols['followers'],
-               $json, $files, $now, client_ip(), $termsBody === '' ? null : $termsBody, $now, $now, $invite['id']]);
-            $id = (int)$invite['id'];
-        } else {
-            q('INSERT INTO creators (form_id, full_name, email, discord, vertical, country, followers, data, files, status,
-               terms_accepted_at, terms_ip, accepted_terms_body, created_at, updated_at, onboarded_at)
-               VALUES (?,?,?,?,?,?,?,?,?,\'onboarded\',?,?,?,?,?,?)',
-              [$form['id'], $cols['full_name'], $cols['email'], $cols['discord'], $cols['vertical'], $cols['country'], $cols['followers'],
-               $json, $files, $now, client_ip(), $termsBody === '' ? null : $termsBody, $now, $now, $now]);
-            $id = (int)db()->lastInsertId();
+        db()->beginTransaction();
+        try {
+            if ($invite) {
+                $changed = q('UPDATE creators SET form_id=?, full_name=?, email=?, discord=?, vertical=?, country=?, followers=?, data=?, files=?,
+                   status=\'onboarded\', terms_accepted_at=?, terms_ip=?, accepted_terms_body=?, updated_at=?, onboarded_at=? WHERE id=? AND status=\'invited\'',
+                  [$form['id'], $cols['full_name'], $cols['email'], $cols['discord'], $cols['vertical'], $cols['country'], $cols['followers'],
+                   $json, $files, $now, client_ip(), $termsBody === '' ? null : $termsBody, $now, $now, $invite['id']]);
+                $id = (int)$invite['id'];
+                if (!$changed->rowCount()) throw new RuntimeException('Invite already used.');
+            } else {
+                q('INSERT INTO creators (form_id, full_name, email, discord, vertical, country, followers, data, files, status,
+                   terms_accepted_at, terms_ip, accepted_terms_body, created_at, updated_at, onboarded_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,\'onboarded\',?,?,?,?,?,?)',
+                  [$form['id'], $cols['full_name'], $cols['email'], $cols['discord'], $cols['vertical'], $cols['country'], $cols['followers'],
+                   $json, $files, $now, client_ip(), $termsBody === '' ? null : $termsBody, $now, $now, $now]);
+                $id = (int)db()->lastInsertId();
+            }
+            if ($form['expanded_intake']) {
+                q('UPDATE creators SET creator_gender = ?, creator_type = ? WHERE id = ?', [$answers['creator_gender'] ?: null, $answers['creator_type'], $id]);
+                foreach ($profiles as [$platform, $handle]) {
+                    q('INSERT INTO creator_social_profiles (creator_id, platform, handle) VALUES (?,?,?)', [$id, $platform, $handle]);
+                }
+            }
+            db()->commit();
+        } catch (Throwable $e) {
+            db()->rollBack();
+            foreach ($saved as $file) unlink(APP_ROOT . '/' . $file['path']);
+            if ($invite && $e instanceof RuntimeException && $e->getMessage() === 'Invite already used.') {
+                public_message("You're already in", 'This link has already been used.');
+            }
+            throw $e;
         }
 
         notify_new_creator(q_one('SELECT * FROM creators WHERE id = ?', [$id]));
@@ -280,7 +334,7 @@ public_head(($form['name'] ?? 'Onboarding') . ' · ' . cfg('site_name'), 'tf-bod
         $req = !empty($q['required']);
         $err = $errors[$key] ?? '';
     ?>
-    <section class="tf-step" data-type="<?= e($q['type']) ?>" data-required="<?= $req ? '1' : '0' ?>" data-key="<?= e($key) ?>">
+    <section class="tf-step" data-type="<?= e($q['type']) ?>" data-required="<?= $req ? '1' : '0' ?>" data-key="<?= e($key) ?>"<?= !empty($q['gambling']) ? ' data-gambling' : '' ?>>
       <div class="tf-q">
         <span class="tf-num"><?= $i + 1 ?> <?= icon('arrow-right') ?></span>
         <div>
@@ -314,12 +368,17 @@ public_head(($form['name'] ?? 'Onboarding') . ' · ' . cfg('site_name'), 'tf-bod
             <?php endforeach; ?>
           </div>
 
-        <?php elseif ($q['type'] === 'file'): ?>
-          <label class="tf-drop" data-max-files="<?= (int)cfg('max_upload_files', 5) ?>" data-max-mb="<?= (int)cfg('max_upload_mb', 8) ?>">
-            <input type="file" name="f_<?= e($key) ?>[]" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,image/*,application/pdf" hidden>
+        <?php elseif ($q['type'] === 'social'): ?>
+          <?php require APP_ROOT . '/includes/social-fields.php'; ?>
+        <?php elseif ($q['type'] === 'file'):
+          $recording = $key === 'casino_recording' && $form['expanded_intake'];
+          $uploadCount = $recording ? 1 : (int)cfg('max_upload_files', 5);
+          $uploadMb = $recording ? $recordingMb : (int)cfg('max_upload_mb', 8); ?>
+          <label class="tf-drop" data-max-files="<?= $uploadCount ?>" data-max-mb="<?= $uploadMb ?>">
+            <input type="file" name="f_<?= e($key) ?>[]"<?= $recording ? '' : ' multiple' ?> accept="<?= $recording ? '.mp4,.webm,.mov' : '.jpg,.jpeg,.png,.webp,.pdf' ?>" hidden>
             <?= icon('upload') ?>
             <strong>Choose files or drag them here</strong>
-            <small>JPG, PNG, WEBP or PDF · up to <?= (int)cfg('max_upload_files', 5) ?> files · <?= (int)cfg('max_upload_mb', 8) ?>MB each</small>
+            <small><?= $recording ? 'MP4, WEBM or MOV' : 'JPG, PNG, WEBP or PDF' ?> · up to <?= $uploadCount ?> · <?= $uploadMb ?>MB each</small>
           </label>
           <ul class="tf-files"></ul>
         <?php endif; ?>

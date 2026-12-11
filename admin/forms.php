@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ['type' => 'email', 'label' => "What's the best email to reach you?", 'required' => true, 'group' => 'basic', 'column' => 'email', 'key' => 'email'],
             ['type' => 'text',  'label' => "What's your Discord username?", 'required' => true, 'group' => 'basic', 'column' => 'discord', 'key' => 'discord'],
         ]);
-        q('INSERT INTO forms (name, slug, audience, welcome_title, intro, questions, is_default, active, created_at, updated_at) VALUES (?,?,?,?,?,?,0,1,?,?)',
+        q('INSERT INTO forms (name, slug, audience, welcome_title, intro, questions, expanded_intake, is_default, active, created_at, updated_at) VALUES (?,?,?,?,?,?,0,0,1,?,?)',
           [$name, unique_form_slug($name), '', 'Welcome to ' . cfg('site_name') . '.',
            'A few quick questions so we can match you with the right brands and deals.',
            json_encode($starter, JSON_UNESCAPED_UNICODE), now(), now()]);
@@ -27,8 +27,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($form && $action === 'duplicate') {
         $name = mb_substr($form['name'] . ' (copy)', 0, 120);
-        q('INSERT INTO forms (name, slug, audience, welcome_title, intro, terms_body, terms_template_id, questions, is_default, active, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,0,0,?,?)',
-          [$name, unique_form_slug($name), $form['audience'], $form['welcome_title'], $form['intro'], $form['terms_body'], $form['terms_template_id'], $form['questions'], now(), now()]);
+        q('INSERT INTO forms (name, slug, audience, welcome_title, intro, terms_body, terms_template_id, questions, expanded_intake, is_default, active, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,0,0,?,?)',
+          [$name, unique_form_slug($name), $form['audience'], $form['welcome_title'], $form['intro'], $form['terms_body'], $form['terms_template_id'], $form['questions'], $form['expanded_intake'], now(), now()]);
         flash('success', 'Copy created. It is switched off until you are ready.');
         redirect('admin/form-edit.php?id=' . db()->lastInsertId());
     }

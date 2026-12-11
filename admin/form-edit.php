@@ -22,6 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $termsTemplateId = (int)($_POST['terms_template_id'] ?? 0);
     $slugIn    = trim((string)($_POST['slug'] ?? ''));
     $active    = !empty($_POST['active']) || $form['is_default'] ? 1 : 0;
+    $expanded  = empty($_POST['expanded_intake']) ? 0 : 1;
     $raw       = json_decode((string)($_POST['questions_json'] ?? ''), true);
     $questions = sanitize_questions(is_array($raw) ? $raw : []);
 
@@ -35,9 +36,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Choose an existing terms template.';
     } else {
         $slug = unique_form_slug($slugIn !== '' ? $slugIn : $name, (int)$form['id']);
-        q('UPDATE forms SET name=?, slug=?, audience=?, welcome_title=?, intro=?, terms_body=?, terms_template_id=?, questions=?, active=?, updated_at=? WHERE id=?',
+        q('UPDATE forms SET name=?, slug=?, audience=?, welcome_title=?, intro=?, terms_body=?, terms_template_id=?, questions=?, expanded_intake=?, active=?, updated_at=? WHERE id=?',
           [$name, $slug, $audience ?: null, $welcome ?: null, $intro ?: null, $termsBody === '' ? null : $termsBody, $termsTemplateId ?: null,
-           json_encode($questions, JSON_UNESCAPED_UNICODE), $active, now(), $form['id']]);
+           json_encode($questions, JSON_UNESCAPED_UNICODE), $expanded, $active, now(), $form['id']]);
         $dropped = (is_array($raw) ? count($raw) : 0) - count($questions);
         $note = $dropped > 0 ? " $dropped empty question" . ($dropped > 1 ? 's were' : ' was') . ' skipped.' : '';
         flash('success', 'Form saved.' . $note);
@@ -45,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     // keep what they typed
     $form = array_merge($form, ['name' => $name, 'audience' => $audience, 'welcome_title' => $welcome,
-                                'intro' => $intro, 'terms_body' => $termsBody, 'terms_template_id' => $termsTemplateId, 'slug' => $slugIn, 'active' => $active,
+                                'intro' => $intro, 'terms_body' => $termsBody, 'terms_template_id' => $termsTemplateId, 'slug' => $slugIn, 'active' => $active, 'expanded_intake' => $expanded,
                                 'questions' => json_encode(is_array($raw) ? $raw : [], JSON_UNESCAPED_UNICODE)]);
 }
 
@@ -127,6 +128,10 @@ admin_header('Edit form · ' . $form['name'], 'forms');
         <label class="field"><span>Welcome text</span><textarea class="input" name="intro" rows="3"><?= e((string)$form['intro']) ?></textarea></label>
         <label class="field"><span>Link name</span>
           <div class="slug-row"><span><?= e(full_url('onboard.php?f=')) ?></span><input class="input" name="slug" value="<?= e($form['slug']) ?>"></div>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" name="expanded_intake" value="1"<?= $form['expanded_intake'] ? ' checked' : '' ?>>
+          <span>Collect social profiles and deal preferences <small class="muted">Replaces manual follower and audience questions with handle collection and analytics evidence.</small></span>
         </label>
         <label class="check-row">
           <input type="checkbox" name="active" value="1"<?= $form['active'] ? ' checked' : '' ?><?= $form['is_default'] ? ' disabled' : '' ?>>

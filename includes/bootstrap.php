@@ -30,5 +30,6 @@ header('Referrer-Policy: same-origin');
 require APP_ROOT . '/includes/functions.php';
 require APP_ROOT . '/includes/db.php';
 require APP_ROOT . '/includes/forms.php';
+require APP_ROOT . '/includes/social.php';
 require APP_ROOT . '/includes/contracts.php';
 require APP_ROOT . '/includes/icons.php';

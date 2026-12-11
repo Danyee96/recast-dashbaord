@@ -72,6 +72,24 @@ admin_header('Creators', 'creators');
       <?php foreach ($managers as $m): ?><option value="<?= (int)$m['id'] ?>"<?= $f['manager'] === (string)$m['id'] ? ' selected' : '' ?>><?= e($m['name']) ?></option><?php endforeach; ?>
     </select>
     <?php endif; ?>
+    <?php if (can_see_group('audience')): ?>
+      <details class="shortlist-filters"<?= array_filter(array_intersect_key($f, array_flip(['country', 'creator_gender', 'creator_type', 'audience_country', 'min_male_percent', 'min_avg_ccv', 'min_instagram', 'min_x'])), fn($value) => $value !== '') ? ' open' : '' ?>>
+        <summary>Shortlist filters</summary>
+        <div class="metric-grid">
+          <?php foreach (['country' => 'Creator country', 'audience_country' => 'Top audience country'] as $key => $label): ?>
+            <label class="field"><span><?= e($label) ?></span><input class="input" name="<?= e($key) ?>" value="<?= e($f[$key]) ?>" placeholder="e.g. Brazil"></label>
+          <?php endforeach; ?>
+          <?php foreach (['creator_gender' => ['Creator gender', CREATOR_GENDERS], 'creator_type' => ['Creator type', CREATOR_TYPES]] as $key => [$label, $options]): ?>
+            <label class="field"><span><?= e($label) ?></span><select class="input" name="<?= e($key) ?>"><option value="">Any</option>
+              <?php foreach ($options as $option): ?><option<?= $f[$key] === $option ? ' selected' : '' ?>><?= e($option) ?></option><?php endforeach; ?>
+            </select></label>
+          <?php endforeach; ?>
+          <?php foreach (['min_instagram' => 'Min. Instagram followers', 'min_x' => 'Min. X followers', 'min_male_percent' => 'Min. male audience (%)', 'min_avg_ccv' => 'Min. average CCV (30 days)'] as $key => $label): ?>
+            <label class="field"><span><?= e($label) ?></span><input class="input" name="<?= e($key) ?>" type="number" min="0" max="<?= $key === 'min_male_percent' ? 100 : 2147483647 ?>" value="<?= e($f[$key]) ?>"></label>
+          <?php endforeach; ?>
+        </div>
+      </details>
+    <?php endif; ?>
     <button class="btn" type="submit">Filter</button>
     <?php if (array_filter($f)): ?><a class="btn" href="<?= e(base_url('admin/creators.php')) ?>">Clear</a><?php endif; ?>
   </form>

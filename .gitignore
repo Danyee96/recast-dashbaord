@@ -4,3 +4,6 @@ storage/uploads/*
 .DS_Store
 /config.php
 /includes/config.local.php
+/storage/integrations.json
+/storage/.integration-*
+/storage/.apify-*

@@ -735,3 +735,21 @@ table.table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .contract-row span strong { display: block; font-size: 13.5px; font-weight: 600; }
 .contract-row span small { color: var(--muted); font-size: 12px; }
 .sign-body .tf-top { position: absolute; }
+
+.settings-card { max-width: 720px; }
+.integration-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.tf-body:has(.tf-step.is-active .social-inputs) { overflow-y: auto; }
+.social-inputs [data-profile-rows] { display: grid; gap: 10px; margin-bottom: 12px; }
+.social-input-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto; align-items: center; gap: 8px; }
+@media (max-width: 440px) {
+  .social-input-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .social-input-row select { grid-column: 1 / -1; }
+}
+.social-profile-list { display: grid; gap: 10px; }
+.social-profile { display: grid; gap: 4px; border-bottom: 1px solid var(--stroke); padding: 8px 0; overflow-wrap: anywhere; }
+.social-profile a { color: var(--blue-2); margin-left: 8px; }
+.metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 0 14px; }
+.shortlist-filters { flex-basis: 100%; border: 1px solid var(--stroke); border-radius: var(--r-sm); padding: 10px 12px; }
+.shortlist-filters summary { cursor: pointer; }
+.shortlist-filters .metric-grid { margin-top: 12px; }
+.shortlist-filters .input { width: 100%; min-width: 0; }

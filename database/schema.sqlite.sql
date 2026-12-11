@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS forms (
   welcome_title TEXT NULL,
   intro TEXT NULL,
   terms_body TEXT NULL,
+  expanded_intake INTEGER NOT NULL DEFAULT 1,
   terms_template_id INTEGER NULL,
   questions TEXT NOT NULL,
   is_default INTEGER NOT NULL DEFAULT 0,
@@ -42,6 +43,8 @@ CREATE TABLE IF NOT EXISTS creators (
   discord TEXT NULL,
   vertical TEXT NULL,
   country TEXT NULL,
+  creator_gender TEXT NULL,
+  creator_type TEXT NULL,
   followers TEXT NULL,
   data TEXT NULL,
   files TEXT NULL,
@@ -99,4 +102,53 @@ CREATE TABLE IF NOT EXISTS contracts (
 );
 
 CREATE INDEX IF NOT EXISTS idx_contract_status ON contracts(status);
-CREATE INDEX IF NOT EXISTS idx_contract_creator ON contracts(creator_id)
+CREATE INDEX IF NOT EXISTS idx_contract_creator ON contracts(creator_id);
+
+CREATE TABLE IF NOT EXISTS creator_social_profiles (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  creator_id INTEGER NOT NULL,
+  platform TEXT NOT NULL,
+  handle TEXT NOT NULL,
+  followers INTEGER NULL,
+  synced_at TEXT NULL,
+  run_id TEXT NULL,
+  attempted_at TEXT NULL,
+  sync_error TEXT NULL,
+  UNIQUE (creator_id, platform, handle),
+  FOREIGN KEY (creator_id) REFERENCES creators(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS creator_insights (
+  creator_id INTEGER PRIMARY KEY,
+  audience_country TEXT NULL,
+  audience_age TEXT NULL,
+  male_percent INTEGER NULL,
+  avg_ccv INTEGER NULL,
+  instagram_views_30d INTEGER NULL,
+  instagram_views_90d INTEGER NULL,
+  x_views_30d INTEGER NULL,
+  x_views_90d INTEGER NULL,
+  measured_at TEXT NOT NULL,
+  source TEXT NOT NULL,
+  FOREIGN KEY (creator_id) REFERENCES creators(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS deals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  creator_id INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  brand TEXT NOT NULL,
+  status TEXT NOT NULL,
+  started_on TEXT NULL,
+  ends_on TEXT NULL,
+  invoice_on TEXT NULL,
+  invoice_status TEXT NOT NULL,
+  invoice_reference TEXT NULL,
+  amount DECIMAL(14,2) NULL,
+  currency VARCHAR(3) NULL,
+  signing_provider TEXT NULL,
+  agreement_url TEXT NULL,
+  notes TEXT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (creator_id) REFERENCES creators(id) ON DELETE CASCADE
+);

@@ -9,10 +9,12 @@ function admin_header(string $title, string $active = ''): void
         ['creators',  'admin/creators.php', 'users', 'Creators',  ['owner', 'manager', 'finance']],
         ['invites',   'admin/invites.php',  'link',  'Invite links', ['owner', 'manager']],
         ['contracts', 'admin/contracts.php', 'pen',  'Contracts',    ['owner', 'finance']],
+        ['deals', 'admin/deals.php', 'file', 'Deals & invoicing', ['owner', 'finance']],
         ['forms',     'admin/forms.php',    'file',  'Forms',        ['owner']],
         ['terms',     'admin/terms.php',    'file',  'Terms & Conditions', ['owner']],
     ];
     $adminNav = [
+        ['settings', 'admin/settings.php', 'shield', 'Settings', ['owner']],
         ['team',   'admin/users.php',  'shield',   'Team & access', ['owner']],
         ['export', 'admin/export.php', 'download', 'Export CSV',    ['owner', 'finance', 'manager']],
     ];
